@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Activiteit per project per maand: aantal commits en aangepaste regels code.
 # Bedoeld voor Git Bash op Windows; werkt ook in bash op macOS en Linux.
-# Uitleg: git-analyse.sh --help
+# Uitleg: git-analyse.sh --help. Alias voor elke map: zie installeer.sh.
 
 set -euo pipefail
 
@@ -115,7 +115,7 @@ function eerder(a, b) {
 }
 
 function cel(cc, ll) {
-  return (cc + 0 == 0) ? sprintf(fc, "-", "-") : sprintf(fc, cc, ll + 0)
+  return (cc + 0 == 0) ? sprintf(fc, "", "") : sprintf(fc, cc, ll + 0)
 }
 
 /^@@/ {

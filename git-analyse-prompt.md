@@ -30,8 +30,9 @@ Uitgewerkt in `git-analyse.sh`. Draait in Git Bash op Windows.
 - Per project en per maand twee cellen: het aantal commits en het aantal aangepaste regels (toegevoegd + verwijderd).
 - Periode: standaard de laatste 13 maanden, van dezelfde maand vorig jaar tot en met nu (`--van`, `--tot`).
 - Projecten als rijen en maanden als kolommen. De meest actieve projecten staan bovenaan (meeste commits, bij gelijkstand de meeste regels).
-- Uitvoer: een tabel in de terminal, en met `--csv` ook een CSV-bestand voor Excel.
+- Uitvoer: een tabel in de terminal, en met `--csv` ook een CSV-bestand voor Excel. In de terminal blijft een maand zonder commits leeg; de CSV bevat dan nullen.
 - Het script draait tegen master.
+- Met `installeer.sh` komt er een bash-alias `git-analyse`, zodat het script vanuit elke map werkt terwijl het op één plek staat.
 
 ### Telling
 
@@ -48,7 +49,7 @@ Uitgewerkt in `git-analyse.sh`. Draait in Git Bash op Windows.
 #!/usr/bin/env bash
 # Activiteit per project per maand: aantal commits en aangepaste regels code.
 # Bedoeld voor Git Bash op Windows; werkt ook in bash op macOS en Linux.
-# Uitleg: git-analyse.sh --help
+# Uitleg: git-analyse.sh --help. Alias voor elke map: zie installeer.sh.
 
 set -euo pipefail
 
@@ -162,7 +163,7 @@ function eerder(a, b) {
 }
 
 function cel(cc, ll) {
-  return (cc + 0 == 0) ? sprintf(fc, "-", "-") : sprintf(fc, cc, ll + 0)
+  return (cc + 0 == 0) ? sprintf(fc, "", "") : sprintf(fc, cc, ll + 0)
 }
 
 /^@@/ {
