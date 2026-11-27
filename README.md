@@ -10,7 +10,7 @@ Haal de repo op in je home-map (in Git Bash is dat `C:\Users\<naam>`):
 git clone https://github.com/Tomdekoning/gitTooling.git ~/gitTooling
 ```
 
-Maak de aliassen aan, zodat je het script vanuit elke map kunt aanroepen. Je typt dan `git-analyse`, `git-analyze` of kort `gla`:
+Maak de aliassen aan, zodat je het script vanuit elke map kunt aanroepen. Je typt dan `git-analyse`, `git-analyze` of kort `gla`. Met `gpi` werk je gitTooling later bij:
 
 ```bash
 bash ~/gitTooling/installeer.sh
@@ -27,10 +27,16 @@ Het script blijft op één plek staan, in `~/gitTooling`. De aliassen verwijzen 
 ## Bijwerken
 
 ```bash
-git -C ~/gitTooling pull
+gpi
 ```
 
-De aliassen gebruiken daarna meteen de nieuwe versie.
+`gpi` haalt de nieuwe versie op (`git pull` in `~/gitTooling`), draait `installeer.sh` opnieuw zodat nieuwe aliassen erbij komen, en laadt de aliassen in het huidige venster.
+
+Bestaat `gpi` bij jou nog niet, omdat je hebt geïnstalleerd voordat die alias er was? Doe het dan één keer met de hand:
+
+```bash
+git -C ~/gitTooling pull && bash ~/gitTooling/installeer.sh && source ~/.bashrc
+```
 
 ## git-analyse
 
@@ -103,6 +109,6 @@ Hoe er geteld wordt, en waarom, staat in [git-analyse-prompt.md](git-analyse-pro
 
 | Melding | Oplossing |
 |---|---|
-| `git-analyse: command not found` (of `gla`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat `gla` en `git-analyze` bestonden, draai het dan opnieuw. |
+| `git-analyse: command not found` (of `gla`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
 | `No such file or directory` met een pad naar `git-analyse.sh` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
 | Een melding met `$'\r'` of `bad interpreter` | Het script heeft Windows-regeleinden gekregen. Haal de repo opnieuw op met `git clone`; `.gitattributes` houdt de scripts dan op LF. |

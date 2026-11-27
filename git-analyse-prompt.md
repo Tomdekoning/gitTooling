@@ -37,7 +37,7 @@ Uitgewerkt in `git-analyse.sh`. Draait in Git Bash op Windows.
 - Geen totaalkolom. De sortering gebruikt het totaal wel.
 - Uitvoer: een tabel in de terminal, en met `--csv` ook een CSV-bestand voor Excel. In de terminal blijft een periode zonder commits leeg; de CSV bevat dan nullen. In de CSV heeft elke kolom een eigen kop (`26 jan #c`, `26 jan #loc`), ook omdat Excel `26 jan` anders als datum leest.
 - Het script draait tegen master.
-- Met `installeer.sh` komen er bash-aliassen `git-analyse`, `git-analyze` en `gla`, zodat het script vanuit elke map werkt terwijl het op één plek staat.
+- Met `installeer.sh` komen er bash-aliassen `git-analyse`, `git-analyze` en `gla`, zodat het script vanuit elke map werkt terwijl het op één plek staat. De alias `gpi` werkt gitTooling bij: `git pull`, `installeer.sh` opnieuw draaien en de aliassen herladen.
 
 ### Telling
 
