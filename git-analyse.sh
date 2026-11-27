@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Activiteit per project per maand of jaar: aantal commits en aangepaste regels code.
+# Activiteit per project per maand, kwartaal of jaar: aantal commits en aangepaste regels code.
 # Bedoeld voor Git Bash op Windows; werkt ook in bash op macOS en Linux.
 # Uitleg: git-analyse.sh --help. Alias voor elke map: zie installeer.sh.
 
@@ -12,17 +12,20 @@ gebruik() {
   cat <<EOF
 Gebruik: $(basename "$0") [opties] [solution-map]
 
-Toont per project (elke submap van de solution-map) en per maand of per jaar
-het aantal commits en het aantal aangepaste regels code (toegevoegd +
-verwijderd). De meest actieve projecten staan bovenaan.
+Toont per project (elke submap van de solution-map) en per periode het aantal
+commits en het aantal aangepaste regels code (toegevoegd + verwijderd).
+De meest actieve projecten staan bovenaan.
 
-  solution-map     map met de projecten als submappen (standaard: huidige map)
-  --van JJJJ-MM    eerste maand (standaard: 12 maanden voor --tot)
-  --tot JJJJ-MM    laatste maand (standaard: deze maand)
-  -y, --per-jaar   per jaar in plaats van per maand; --van en --tot zijn dan
-                   een jaar (JJJJ), standaard de laatste 10 jaar
-  --csv BESTAND    schrijf de tabel ook als CSV voor Excel (puntkomma's)
-  -h, --help       deze uitleg
+  solution-map        map met de projecten als submappen (standaard: huidige map)
+  -q, --per-kwartaal  per kwartaal; standaard de laatste 3 jaar (12 kwartalen)
+  -y, --per-jaar      per jaar; standaard de laatste 10 jaar
+  --van PERIODE       eerste periode
+  --tot PERIODE       laatste periode (standaard: de huidige)
+  --csv BESTAND       schrijf de tabel ook als CSV voor Excel (puntkomma's)
+  -h, --help          deze uitleg
+
+Zonder -q of -y is het per maand, standaard de laatste 13 maanden.
+Een periode schrijf je als JJJJ-MM (maand), JJJJ-Qn (kwartaal) of JJJJ (jaar).
 
 Alleen commits op de huidige branch tellen, zonder merge-commits, en alleen
 wijzigingen in deze bestandstypes: .${EXTENSIES//|/ .}
@@ -31,53 +34,70 @@ EOF
 
 fout() { echo "Fout: $*" >&2; exit 1; }
 
-# Maand "JJJJ-MM" <-> volgnummer, zodat we kunnen rekenen zonder date -d.
-maandnr()   { echo $(( 10#${1%-*} * 12 + 10#${1#*-} - 1 )); }
-maandnaam() { printf '%04d-%02d' $(( $1 / 12 )) $(( $1 % 12 + 1 )); }
-
-van='' tot='' csv='' map='.' perjaar=0
+soort=maand van='' tot='' csv='' map='.'
 while (( $# )); do
   case $1 in
     --van|--tot|--csv)
       (( $# >= 2 )) || fout "$1 verwacht een waarde"
       case $1 in --van) van=$2 ;; --tot) tot=$2 ;; --csv) csv=$2 ;; esac
       shift 2 ;;
-    -y|--per-jaar) perjaar=1; shift ;;
+    -q|--per-kwartaal) soort=kwartaal; shift ;;
+    -y|--per-jaar) soort=jaar; shift ;;
     -h|--help) gebruik; exit 0 ;;
     -*) echo "Onbekende optie: $1" >&2; gebruik >&2; exit 2 ;;
     *) map=$1; shift ;;
   esac
 done
 
-# Periodes zijn volgnummers: maanden (jaar * 12 + maand - 1) of gewone jaartallen.
-if (( perjaar )); then
-  patroon='^[0-9]{4}$'; vorm='JJJJ'
-  [[ -n $tot ]] || tot=$(date +%Y)
-else
-  patroon='^[0-9]{4}-(0[1-9]|1[0-2])$'; vorm='JJJJ-MM'
-  [[ -n $tot ]] || tot=$(date +%Y-%m)
-fi
+# Elke periode krijgt een volgnummer, zodat we kunnen rekenen zonder date -d:
+# maand = jaar*12 + maand-1, kwartaal = jaar*4 + kwartaal-1, jaar = jaar.
+nu_jaar=$(date +%Y); nu_maand=$(date +%m)
+case $soort in
+  maand)    patroon='^[0-9]{4}-(0[1-9]|1[0-2])$'; vorm='JJJJ-MM'; standaard=13
+            nu="$nu_jaar-$nu_maand" ;;
+  kwartaal) patroon='^[0-9]{4}-[Qq][1-4]$';        vorm='JJJJ-Qn'; standaard=12
+            nu="$nu_jaar-Q$(( (10#$nu_maand - 1) / 3 + 1 ))" ;;
+  jaar)     patroon='^[0-9]{4}$';                  vorm='JJJJ';    standaard=10
+            nu=$nu_jaar ;;
+esac
+
+nummer() {
+  case $soort in
+    maand)    echo $(( 10#${1%-*} * 12 + 10#${1#*-} - 1 )) ;;
+    kwartaal) echo $(( 10#${1%-*} * 4 + ${1##*[Qq]} - 1 )) ;;
+    jaar)     echo $(( 10#$1 )) ;;
+  esac
+}
+naam() {
+  case $soort in
+    maand)    printf '%04d-%02d' $(( $1 / 12 )) $(( $1 % 12 + 1 )) ;;
+    kwartaal) printf '%04d-Q%d' $(( $1 / 4 )) $(( $1 % 4 + 1 )) ;;
+    jaar)     printf '%04d' "$1" ;;
+  esac
+}
+# Volgnummer (jaar*12 + maand-1) van de eerste maand van een periode.
+eerste_maand() {
+  case $soort in
+    maand)    echo "$1" ;;
+    kwartaal) echo $(( $1 / 4 * 12 + $1 % 4 * 3 )) ;;
+    jaar)     echo $(( $1 * 12 )) ;;
+  esac
+}
+
+[[ -n $tot ]] || tot=$nu
 [[ $tot =~ $patroon ]] || fout "--tot moet de vorm $vorm hebben, niet '$tot'"
 [[ -z $van || $van =~ $patroon ]] || fout "--van moet de vorm $vorm hebben, niet '$van'"
-
-if (( perjaar )); then
-  periodenaam() { printf '%04d' "$1"; }
-  eind=$(( 10#$tot ))
-  if [[ -n $van ]]; then begin=$(( 10#$van )); else begin=$(( eind - 9 )); fi
-  sinds="$(( begin - 1 ))-12-01"
-  sleutellengte=4
-else
-  periodenaam() { maandnaam "$1"; }
-  eind=$(maandnr "$tot")
-  if [[ -n $van ]]; then begin=$(maandnr "$van"); else begin=$(( eind - 12 )); fi
-  sinds="$(maandnaam $(( begin - 1 )))-01"
-  sleutellengte=7
-fi
-van=$(periodenaam "$begin")
+eind=$(nummer "$tot")
+if [[ -n $van ]]; then begin=$(nummer "$van"); else begin=$(( eind - standaard + 1 )); fi
+van=$(naam "$begin"); tot=$(naam "$eind")
 (( begin <= eind )) || fout "--van ($van) ligt na --tot ($tot)"
 
 periodes=''
-for (( i = begin; i <= eind; i++ )); do periodes+="$(periodenaam "$i") "; done
+for (( i = begin; i <= eind; i++ )); do periodes+="$(naam "$i") "; done
+
+# --since met een maand speling; awk filtert daarna exact op periode.
+s=$(( $(eerste_maand "$begin") - 1 ))
+sinds=$(printf '%04d-%02d-01' $(( s / 12 )) $(( s % 12 + 1 )))
 
 [[ -d $map ]] || fout "map '$map' bestaat niet"
 git -C "$map" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
@@ -92,16 +112,30 @@ echo
 
 # git log levert per commit een regel "@@JJJJ-MM-DD" (auteursdatum), gevolgd door
 # regels "toegevoegd<TAB>verwijderd<TAB>pad". --relative maakt de paden relatief
-# aan de solution-map. --since neemt een maand speling; awk filtert exact op de
-# periode: de eerste 7 tekens van de datum (JJJJ-MM) of de eerste 4 (JJJJ).
+# aan de solution-map.
 git -C "$map" -c core.quotepath=off log --no-merges -M --relative --numstat \
     --date=short --format='@@%ad' --since="$sinds 00:00:00" -- . |
-awk -v periodes="$periodes" -v sleutellengte="$sleutellengte" -v ext="$EXTENSIES" -v csv="$csv" '
+awk -v soort="$soort" -v periodes="$periodes" -v ext="$EXTENSIES" -v csv="$csv" '
 BEGIN {
   FS = "\t"
-  n = split(periodes, M, " ")
-  for (i = 1; i <= n; i++) kol[M[i]] = i
+  n = split(periodes, T, " ")
+  for (i = 1; i <= n; i++) kol[T[i]] = i
   patroon = "\\.(" ext ")$"
+  split("jan feb mrt apr mei jun jul aug sep okt nov dec", MND, " ")
+}
+
+# Periode van een datum JJJJ-MM-DD, in dezelfde vorm als in periodes.
+function periode(d) {
+  if (soort == "jaar") return substr(d, 1, 4)
+  if (soort == "kwartaal") return substr(d, 1, 4) "-Q" (int((substr(d, 6, 2) - 1) / 3) + 1)
+  return substr(d, 1, 7)
+}
+
+# Kolomkop van een periode: "26 jan", "26 q1" of "26".
+function kop(p) {
+  if (soort == "jaar") return substr(p, 3, 2)
+  if (soort == "kwartaal") return substr(p, 3, 2) " q" substr(p, 7, 1)
+  return substr(p, 3, 2) " " MND[substr(p, 6, 2) + 0]
 }
 
 # Pad na een rename: git toont "oud => nieuw" of "map/{oud => nieuw}/bestand".
@@ -124,21 +158,22 @@ function commit_afsluiten(   d) {
   split("", geraakt)
 }
 
-# Sorteervolgorde: meeste commits, dan meeste regels, dan naam.
+# Sorteervolgorde: meeste commits, dan meeste regels, dan naam (over de hele periode).
 function eerder(a, b) {
   if (tc[a] != tc[b]) return tc[a] > tc[b]
   if (tl[a] != tl[b]) return tl[a] > tl[b]
   return a < b
 }
 
+# Een cel: "#c  #loc", rechts uitgelijnd; leeg als er geen commits waren.
 function cel(cc, ll) {
-  return (cc + 0 == 0) ? sprintf(fc, "", "") : sprintf(fc, cc, ll + 0)
+  return sprintf(fp, (cc + 0 == 0) ? "" : sprintf(fc, cc, ll + 0))
 }
 
 /^@@/ {
   commit_afsluiten()
-  m = substr($0, 3, sleutellengte)
-  k = (m in kol) ? kol[m] : 0
+  per = periode(substr($0, 3, 10))
+  k = (per in kol) ? kol[per] : 0
   next
 }
 
@@ -167,40 +202,43 @@ END {
     P[j + 1] = x
   }
 
-  # Kolombreedtes; de totalen zijn de grootste getallen.
-  wn = length("Project"); wc = 2; wl = 4
+  # Kolombreedtes: breed genoeg voor de getallen en voor de kolomkop.
+  legenda = "#c  #loc"
+  wn = length("Project") + 2 + length(legenda); wc = 1; wl = 1
   for (i = 1; i <= aantal; i++) {
     d = P[i]
     if (length(d) > wn) wn = length(d)
-    if (length(tc[d] "") > wc) wc = length(tc[d] "")
-    if (length(tl[d] "") > wl) wl = length(tl[d] "")
+    for (j = 1; j <= n; j++) {
+      if (length(c[d, j] "") > wc) wc = length(c[d, j] "")
+      if (length(l[d, j] "") > wl) wl = length(l[d, j] "")
+    }
   }
-  fn = "%-" wn "s"; fp = "%" (wc + 1 + wl) "s"; fc = "%" wc "s %" wl "s"
+  wp = wc + 2 + wl
+  for (j = 1; j <= n; j++) if (length(kop(T[j])) > wp) wp = length(kop(T[j]))
+  fn = "%-" wn "s"; fc = "%" wc "s  %" wl "s"; fp = "%" wp "s"
 
-  kop1 = sprintf(fn, "Project"); kop2 = sprintf(fn, "")
-  for (i = 1; i <= n + 1; i++) {
-    kop1 = kop1 " | " sprintf(fp, (i <= n ? M[i] : "Totaal"))
-    kop2 = kop2 " | " sprintf(fc, "#c", "#loc")
-  }
-  streep = kop1; gsub(/./, "-", streep)
-  print kop1; print kop2; print streep
+  # Kop: alleen de periodes; de legenda staat eenmaal vooraan.
+  regel = sprintf("%-" (wn - length(legenda)) "s", "Project") legenda
+  for (j = 1; j <= n; j++) regel = regel " | " sprintf(fp, kop(T[j]))
+  streep = regel; gsub(/./, "-", streep)
+  print regel; print streep
   for (i = 1; i <= aantal; i++) {
     d = P[i]; regel = sprintf(fn, d)
     for (j = 1; j <= n; j++) regel = regel " | " cel(c[d, j], l[d, j])
-    print regel " | " cel(tc[d], tl[d])
+    print regel
   }
   print ""
   print "#c = aantal commits, #loc = aangepaste regels (toegevoegd + verwijderd)"
 
+  # CSV: elke kolom een eigen kop, zoals "26 jan #c" en "26 jan #loc".
   if (csv != "") {
-    r1 = "Project"; r2 = ""
-    for (i = 1; i <= n; i++) { r1 = r1 ";" M[i] ";"; r2 = r2 ";#commits;#loc" }
-    print r1 ";Totaal;" > csv
-    print r2 ";#commits;#loc" > csv
+    regel = "Project"
+    for (j = 1; j <= n; j++) regel = regel ";" kop(T[j]) " #c;" kop(T[j]) " #loc"
+    print regel > csv
     for (i = 1; i <= aantal; i++) {
       d = P[i]; regel = "\"" d "\""
       for (j = 1; j <= n; j++) regel = regel ";" (c[d, j] + 0) ";" (l[d, j] + 0)
-      print regel ";" tc[d] ";" tl[d] > csv
+      print regel > csv
     }
     close(csv)
     print "CSV geschreven naar " csv

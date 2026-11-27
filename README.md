@@ -16,7 +16,7 @@ Maak de aliassen aan, zodat je het script vanuit elke map kunt aanroepen. Je typ
 bash ~/gitTooling/installeer.sh
 ```
 
-Open daarna een nieuw Git Bash-venster, of laad de alias in het huidige venster:
+Open daarna een nieuw Git Bash-venster, of laad de aliassen in het huidige venster:
 
 ```bash
 source ~/.bashrc
@@ -34,15 +34,17 @@ De aliassen gebruiken daarna meteen de nieuwe versie.
 
 ## git-analyse
 
-Toont per project en per maand of per jaar hoeveel commits er waren en hoeveel regels code er zijn aangepast. Een project is hier elke submap van de solution-map. De meest actieve projecten staan bovenaan. Een periode zonder commits blijft leeg.
+Toont per project en per periode (maand, kwartaal of jaar) hoeveel commits er waren en hoeveel regels code er zijn aangepast. Een project is hier elke submap van de solution-map. De meest actieve projecten over de hele periode staan bovenaan.
 
 ```
-Project  | 2025-11 | 2025-12 | 2026-01 | ... |  Totaal
-         | #c #loc | #c #loc | #c #loc | ... | #c #loc
--------------------------------------------------------
-App.Core |  1   20 |         |  1    5 | ... |  3   27
-App.Web  |  1    2 |         |         | ... |  2    6
+Project  #c  #loc | 25 nov | 25 dec | 26 jan | ... | 26 nov
+-----------------------------------------------------------
+App.Core          |  1  20 |        |  1   5 | ... |
+App.Web           |  1   2 |        |        | ... |
+(root)            |        |        |        | ... |  1   7
 ```
+
+Elke cel bevat twee getallen: links het aantal commits (`#c`), rechts het aantal aangepaste regels, toegevoegd plus verwijderd (`#loc`). Een periode zonder commits blijft leeg.
 
 Alleen broncode telt mee: `.cs`, `.vb`, `.cshtml`, `.vbhtml`, `.razor`, `.aspx`, `.ascx`, `.master`, `.js`, `.ts`, `.html`, `.htm` en `.sql`.
 
@@ -59,22 +61,24 @@ git checkout master && git pull
 ```
 
 ```bash
-git-analyse
+gla
 ```
 
 Een Windows-pad als `C:\Repos\MijnSolution` schrijf je in Git Bash als `/c/Repos/MijnSolution`. Het script telt alleen de branch die uitgecheckt is.
 
 Voorbeelden:
 
-| Commando | Wat het doet |
-|---|---|
-| `git-analyse` | de laatste 13 maanden, projecten zijn de submappen van de huidige map |
-| `git-analyse src` | de projecten staan in de submap `src` |
-| `git-analyse --van 2025-01 --tot 2025-12` | een andere periode |
-| `gla -y` | per jaar, over de laatste 10 jaar |
-| `gla -y --van 2020 --tot 2024` | per jaar, over 2020 tot en met 2024 |
-| `git-analyse --csv rapport.csv && start rapport.csv` | ook als CSV opslaan en in Excel openen |
-| `git-analyse --help` | alle opties |
+| Commando | Wat het doet | Kolommen |
+|---|---|---|
+| `gla` | per maand, de laatste 13 maanden | `25 nov`, `25 dec`, ... |
+| `gla -q` | per kwartaal, de laatste 3 jaar | `24 q1`, `24 q2`, ... |
+| `gla -y` | per jaar, de laatste 10 jaar | `17`, `18`, ... |
+| `gla src` | de projecten staan in de submap `src` | |
+| `gla --van 2025-01 --tot 2025-12` | per maand over 2025 | |
+| `gla -q --van 2023-Q1` | per kwartaal vanaf 2023 | |
+| `gla -y --van 2020 --tot 2024` | per jaar over 2020 tot en met 2024 | |
+| `gla --csv rapport.csv && start rapport.csv` | ook als CSV opslaan en in Excel openen | |
+| `gla --help` | alle opties | |
 
 `git-analyse`, `git-analyze` en `gla` doen precies hetzelfde.
 
@@ -83,12 +87,15 @@ Opties:
 | Optie | Betekenis |
 |---|---|
 | `solution-map` | map met de projecten als submappen (standaard: de huidige map) |
-| `--van JJJJ-MM` | eerste maand (standaard: 12 maanden voor `--tot`) |
-| `--tot JJJJ-MM` | laatste maand (standaard: deze maand) |
-| `-y`, `--per-jaar` | per jaar in plaats van per maand. `--van` en `--tot` zijn dan een jaar (`JJJJ`); standaard de laatste 10 jaar, inclusief het lopende jaar |
-| `--csv BESTAND` | schrijf de tabel ook als CSV voor Excel (puntkomma's) |
+| `-q`, `--per-kwartaal` | per kwartaal; standaard de laatste 3 jaar (12 kwartalen, inclusief het lopende) |
+| `-y`, `--per-jaar` | per jaar; standaard de laatste 10 jaar, inclusief het lopende |
+| `--van PERIODE` | eerste periode: `JJJJ-MM`, bij `-q` `JJJJ-Qn` en bij `-y` `JJJJ` |
+| `--tot PERIODE` | laatste periode, in dezelfde vorm (standaard: de huidige) |
+| `--csv BESTAND` | schrijf de tabel ook als CSV voor Excel (puntkomma's). Elke kolom krijgt daar een eigen kop, zoals `26 jan #c` en `26 jan #loc` |
 
-De tabel wordt met 13 maanden zo'n 150 tot 200 tekens breed. Maak het venster breed of gebruik `--csv`.
+Zonder `-q` of `-y` is het per maand, standaard de laatste 13 maanden.
+
+Per maand wordt de tabel zo'n 150 tot 200 tekens breed. Maak het venster breed of gebruik `--csv`.
 
 Hoe er geteld wordt, en waarom, staat in [git-analyse-prompt.md](git-analyse-prompt.md).
 
