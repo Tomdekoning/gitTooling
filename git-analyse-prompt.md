@@ -32,7 +32,8 @@ Uitgewerkt in `git-analyse.sh`. Draait in Git Bash op Windows.
 - Projecten als rijen en maanden als kolommen. De meest actieve projecten staan bovenaan (meeste commits, bij gelijkstand de meeste regels).
 - Uitvoer: een tabel in de terminal, en met `--csv` ook een CSV-bestand voor Excel. In de terminal blijft een maand zonder commits leeg; de CSV bevat dan nullen.
 - Het script draait tegen master.
-- Met `installeer.sh` komt er een bash-alias `git-analyse`, zodat het script vanuit elke map werkt terwijl het op één plek staat.
+- Met `--per-jaar` hetzelfde overzicht per jaar: standaard de laatste 10 jaar, inclusief het lopende jaar.
+- Met `installeer.sh` komen er bash-aliassen `git-analyse`, `git-analyze` en `gla`, zodat het script vanuit elke map werkt terwijl het op één plek staat.
 
 ### Telling
 
@@ -47,7 +48,7 @@ Uitgewerkt in `git-analyse.sh`. Draait in Git Bash op Windows.
 
 ```bash
 #!/usr/bin/env bash
-# Activiteit per project per maand: aantal commits en aangepaste regels code.
+# Activiteit per project per maand of jaar: aantal commits en aangepaste regels code.
 # Bedoeld voor Git Bash op Windows; werkt ook in bash op macOS en Linux.
 # Uitleg: git-analyse.sh --help. Alias voor elke map: zie installeer.sh.
 
@@ -60,13 +61,15 @@ gebruik() {
   cat <<EOF
 Gebruik: $(basename "$0") [opties] [solution-map]
 
-Toont per project (elke submap van de solution-map) en per maand het aantal
-commits en het aantal aangepaste regels code (toegevoegd + verwijderd).
-De meest actieve projecten staan bovenaan.
+Toont per project (elke submap van de solution-map) en per maand of per jaar
+het aantal commits en het aantal aangepaste regels code (toegevoegd +
+verwijderd). De meest actieve projecten staan bovenaan.
 
   solution-map     map met de projecten als submappen (standaard: huidige map)
   --van JJJJ-MM    eerste maand (standaard: 12 maanden voor --tot)
   --tot JJJJ-MM    laatste maand (standaard: deze maand)
+  --per-jaar       per jaar in plaats van per maand; --van en --tot zijn dan
+                   een jaar (JJJJ), standaard de laatste 10 jaar
   --csv BESTAND    schrijf de tabel ook als CSV voor Excel (puntkomma's)
   -h, --help       deze uitleg
 
@@ -81,34 +84,49 @@ fout() { echo "Fout: $*" >&2; exit 1; }
 maandnr()   { echo $(( 10#${1%-*} * 12 + 10#${1#*-} - 1 )); }
 maandnaam() { printf '%04d-%02d' $(( $1 / 12 )) $(( $1 % 12 + 1 )); }
 
-van='' tot='' csv='' map='.'
+van='' tot='' csv='' map='.' perjaar=0
 while (( $# )); do
   case $1 in
     --van|--tot|--csv)
       (( $# >= 2 )) || fout "$1 verwacht een waarde"
       case $1 in --van) van=$2 ;; --tot) tot=$2 ;; --csv) csv=$2 ;; esac
       shift 2 ;;
+    --per-jaar) perjaar=1; shift ;;
     -h|--help) gebruik; exit 0 ;;
     -*) echo "Onbekende optie: $1" >&2; gebruik >&2; exit 2 ;;
     *) map=$1; shift ;;
   esac
 done
 
-maandpatroon='^[0-9]{4}-(0[1-9]|1[0-2])$'
-[[ -n $tot ]] || tot=$(date +%Y-%m)
-[[ $tot =~ $maandpatroon ]] || fout "--tot moet de vorm JJJJ-MM hebben, niet '$tot'"
-eind=$(maandnr "$tot")
-if [[ -n $van ]]; then
-  [[ $van =~ $maandpatroon ]] || fout "--van moet de vorm JJJJ-MM hebben, niet '$van'"
-  begin=$(maandnr "$van")
+# Periodes zijn volgnummers: maanden (jaar * 12 + maand - 1) of gewone jaartallen.
+if (( perjaar )); then
+  patroon='^[0-9]{4}$'; vorm='JJJJ'
+  [[ -n $tot ]] || tot=$(date +%Y)
 else
-  begin=$(( eind - 12 ))
-  van=$(maandnaam "$begin")
+  patroon='^[0-9]{4}-(0[1-9]|1[0-2])$'; vorm='JJJJ-MM'
+  [[ -n $tot ]] || tot=$(date +%Y-%m)
 fi
+[[ $tot =~ $patroon ]] || fout "--tot moet de vorm $vorm hebben, niet '$tot'"
+[[ -z $van || $van =~ $patroon ]] || fout "--van moet de vorm $vorm hebben, niet '$van'"
+
+if (( perjaar )); then
+  periodenaam() { printf '%04d' "$1"; }
+  eind=$(( 10#$tot ))
+  if [[ -n $van ]]; then begin=$(( 10#$van )); else begin=$(( eind - 9 )); fi
+  sinds="$(( begin - 1 ))-12-01"
+  sleutellengte=4
+else
+  periodenaam() { maandnaam "$1"; }
+  eind=$(maandnr "$tot")
+  if [[ -n $van ]]; then begin=$(maandnr "$van"); else begin=$(( eind - 12 )); fi
+  sinds="$(maandnaam $(( begin - 1 )))-01"
+  sleutellengte=7
+fi
+van=$(periodenaam "$begin")
 (( begin <= eind )) || fout "--van ($van) ligt na --tot ($tot)"
 
-maanden=''
-for (( i = begin; i <= eind; i++ )); do maanden+="$(maandnaam "$i") "; done
+periodes=''
+for (( i = begin; i <= eind; i++ )); do periodes+="$(periodenaam "$i") "; done
 
 [[ -d $map ]] || fout "map '$map' bestaat niet"
 git -C "$map" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
@@ -123,14 +141,14 @@ echo
 
 # git log levert per commit een regel "@@JJJJ-MM-DD" (auteursdatum), gevolgd door
 # regels "toegevoegd<TAB>verwijderd<TAB>pad". --relative maakt de paden relatief
-# aan de solution-map. --since neemt een maand speling; awk filtert exact op maand.
+# aan de solution-map. --since neemt een maand speling; awk filtert exact op de
+# periode: de eerste 7 tekens van de datum (JJJJ-MM) of de eerste 4 (JJJJ).
 git -C "$map" -c core.quotepath=off log --no-merges -M --relative --numstat \
-    --date=short --format='@@%ad' \
-    --since="$(maandnaam $(( begin - 1 )))-01 00:00:00" -- . |
-awk -v maanden="$maanden" -v ext="$EXTENSIES" -v csv="$csv" '
+    --date=short --format='@@%ad' --since="$sinds 00:00:00" -- . |
+awk -v periodes="$periodes" -v sleutellengte="$sleutellengte" -v ext="$EXTENSIES" -v csv="$csv" '
 BEGIN {
   FS = "\t"
-  n = split(maanden, M, " ")
+  n = split(periodes, M, " ")
   for (i = 1; i <= n; i++) kol[M[i]] = i
   patroon = "\\.(" ext ")$"
 }
@@ -168,7 +186,7 @@ function cel(cc, ll) {
 
 /^@@/ {
   commit_afsluiten()
-  m = substr($0, 3, 7)
+  m = substr($0, 3, sleutellengte)
   k = (m in kol) ? kol[m] : 0
   next
 }
