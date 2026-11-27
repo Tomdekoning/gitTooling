@@ -71,8 +71,8 @@ Voorbeelden:
 | `git-analyse` | de laatste 13 maanden, projecten zijn de submappen van de huidige map |
 | `git-analyse src` | de projecten staan in de submap `src` |
 | `git-analyse --van 2025-01 --tot 2025-12` | een andere periode |
-| `gla --per-jaar` | per jaar, over de laatste 10 jaar |
-| `gla --per-jaar --van 2020 --tot 2024` | per jaar, over 2020 tot en met 2024 |
+| `gla -y` | per jaar, over de laatste 10 jaar |
+| `gla -y --van 2020 --tot 2024` | per jaar, over 2020 tot en met 2024 |
 | `git-analyse --csv rapport.csv && start rapport.csv` | ook als CSV opslaan en in Excel openen |
 | `git-analyse --help` | alle opties |
 
@@ -85,7 +85,7 @@ Opties:
 | `solution-map` | map met de projecten als submappen (standaard: de huidige map) |
 | `--van JJJJ-MM` | eerste maand (standaard: 12 maanden voor `--tot`) |
 | `--tot JJJJ-MM` | laatste maand (standaard: deze maand) |
-| `--per-jaar` | per jaar in plaats van per maand. `--van` en `--tot` zijn dan een jaar (`JJJJ`); standaard de laatste 10 jaar, inclusief het lopende jaar |
+| `-y`, `--per-jaar` | per jaar in plaats van per maand. `--van` en `--tot` zijn dan een jaar (`JJJJ`); standaard de laatste 10 jaar, inclusief het lopende jaar |
 | `--csv BESTAND` | schrijf de tabel ook als CSV voor Excel (puntkomma's) |
 
 De tabel wordt met 13 maanden zo'n 150 tot 200 tekens breed. Maak het venster breed of gebruik `--csv`.

@@ -32,7 +32,7 @@ Uitgewerkt in `git-analyse.sh`. Draait in Git Bash op Windows.
 - Projecten als rijen en maanden als kolommen. De meest actieve projecten staan bovenaan (meeste commits, bij gelijkstand de meeste regels).
 - Uitvoer: een tabel in de terminal, en met `--csv` ook een CSV-bestand voor Excel. In de terminal blijft een maand zonder commits leeg; de CSV bevat dan nullen.
 - Het script draait tegen master.
-- Met `--per-jaar` hetzelfde overzicht per jaar: standaard de laatste 10 jaar, inclusief het lopende jaar.
+- Met `-y` of `--per-jaar` hetzelfde overzicht per jaar: standaard de laatste 10 jaar, inclusief het lopende jaar.
 - Met `installeer.sh` komen er bash-aliassen `git-analyse`, `git-analyze` en `gla`, zodat het script vanuit elke map werkt terwijl het op één plek staat.
 
 ### Telling
@@ -68,7 +68,7 @@ verwijderd). De meest actieve projecten staan bovenaan.
   solution-map     map met de projecten als submappen (standaard: huidige map)
   --van JJJJ-MM    eerste maand (standaard: 12 maanden voor --tot)
   --tot JJJJ-MM    laatste maand (standaard: deze maand)
-  --per-jaar       per jaar in plaats van per maand; --van en --tot zijn dan
+  -y, --per-jaar   per jaar in plaats van per maand; --van en --tot zijn dan
                    een jaar (JJJJ), standaard de laatste 10 jaar
   --csv BESTAND    schrijf de tabel ook als CSV voor Excel (puntkomma's)
   -h, --help       deze uitleg
@@ -91,7 +91,7 @@ while (( $# )); do
       (( $# >= 2 )) || fout "$1 verwacht een waarde"
       case $1 in --van) van=$2 ;; --tot) tot=$2 ;; --csv) csv=$2 ;; esac
       shift 2 ;;
-    --per-jaar) perjaar=1; shift ;;
+    -y|--per-jaar) perjaar=1; shift ;;
     -h|--help) gebruik; exit 0 ;;
     -*) echo "Onbekende optie: $1" >&2; gebruik >&2; exit 2 ;;
     *) map=$1; shift ;;
