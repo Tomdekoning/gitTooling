@@ -1,0 +1,2 @@
+# Shellscripts altijd met LF, ook na een checkout op Windows (anders weigert Git Bash ze).
+*.sh text eol=lf
