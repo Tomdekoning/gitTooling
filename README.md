@@ -1,6 +1,19 @@
 # gitTooling
 
-Scripts voor statistieken over git-repositories van .NET-solutions. Bedoeld voor Git Bash op Windows; werkt ook in bash op macOS en Linux.
+Scripts voor .NET-solutions in git: statistieken over wijzigingen en een overzicht van alle projecten. Bedoeld voor Git Bash op Windows; werkt ook in bash op macOS en Linux.
+
+## Shortcuts
+
+Na de installatie werken deze commando's in elke map:
+
+| Shortcut | Wat het doet | Script |
+|---|---|---|
+| `gla` | activiteit per project: commits en aangepaste regels per maand, kwartaal of jaar | `git-analyse.sh` |
+| `git-analyse`, `git-analyze` | hetzelfde als `gla` | `git-analyse.sh` |
+| `fnet` | alle .NET-projecten onder de huidige map, met hun map | `fnet.sh` |
+| `gpi` | gitTooling bijwerken en de shortcuts opnieuw installeren | `bijwerken.sh` |
+
+Elk commando kent `--help`.
 
 ## Installeren (eenmalig)
 
@@ -10,7 +23,7 @@ Haal de repo op in je home-map (in Git Bash is dat `C:\Users\<naam>`):
 git clone https://github.com/Tomdekoning/gitTooling.git ~/gitTooling
 ```
 
-Maak de aliassen aan, zodat je het script vanuit elke map kunt aanroepen. Je typt dan `git-analyse`, `git-analyze` of kort `gla`. Met `gpi` werk je gitTooling later bij:
+Maak de shortcuts aan (aliassen in `~/.bashrc`), zodat je de scripts vanuit elke map kunt aanroepen:
 
 ```bash
 bash ~/gitTooling/installeer.sh
@@ -22,7 +35,7 @@ Open daarna een nieuw Git Bash-venster, of laad de aliassen in het huidige venst
 source ~/.bashrc
 ```
 
-Het script blijft op één plek staan, in `~/gitTooling`. De aliassen verwijzen daarnaar. Verplaats je de map, draai `installeer.sh` dan opnieuw vanaf de nieuwe plek.
+De scripts blijven op één plek staan, in `~/gitTooling`. De aliassen verwijzen daarnaar. Verplaats je de map, draai `installeer.sh` dan opnieuw vanaf de nieuwe plek.
 
 ## Bijwerken
 
@@ -109,10 +122,41 @@ Per maand wordt de tabel zo'n 150 tot 200 tekens breed. Maak het venster breed o
 
 Hoe er geteld wordt, en waarom, staat in [git-analyse-prompt.md](git-analyse-prompt.md).
 
-### Problemen
+## fnet
+
+Toont alle .NET-projecten onder de map waar je staat, met de map waarin elk project staat:
+
+```
+Map                        Project             Soort
+-------------------------  ------------------  -------
+client                     client.esproj       esproj
+db/Allman.Db               Allman.Db.sqlproj   sqlproj
+http://localhost:8080/Oud  localhost_8080      website
+src/Allman.Core            Allman.Core.csproj  csproj
+src/Allman.Web             Allman.Web.csproj   csproj
+src/Oud Project            Oud.VBPROJ          vbproj
+WebSites/Portaal           Portaal             website
+
+7 projecten: 2 csproj, 2 website, 1 esproj, 1 sqlproj, 1 vbproj
+```
+
+`fnet` zoekt op twee manieren:
+
+- **Projectbestanden:** alles wat op `*.*proj` eindigt, dus ook nieuwere soorten. Bijvoorbeeld `.csproj`, `.vbproj` en `.fsproj` (ook SDK-style, Blazor, Aspire en MAUI), `.sqlproj` (database), `.esproj` (JavaScript/TypeScript-frontend), `.shproj` (shared project) en `.dcproj` (Docker Compose).
+- **Web Site-projecten:** die hebben geen projectbestand en staan alleen in een `.sln`. `fnet` leest daarom alle `.sln`-bestanden. Een site die in meerdere `.sln`-bestanden staat, komt maar één keer in de lijst. Een site die in IIS draait, staat erin met zijn URL.
+
+De mappen `bin`, `obj`, `packages`, `node_modules`, `.vs` en `.git` worden overgeslagen.
+
+| Commando | Wat het doet |
+|---|---|
+| `fnet` | alle projecten onder de huidige map |
+| `fnet src` | alleen onder de submap `src` |
+| `fnet ~/source` | in al je repos tegelijk |
+
+## Problemen
 
 | Melding | Oplossing |
 |---|---|
-| `git-analyse: command not found` (of `gla`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
-| `No such file or directory` met een pad naar `git-analyse.sh` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
+| `gla: command not found` (of `fnet`, `gpi`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
+| `No such file or directory` met een pad naar `git-analyse.sh` of `fnet.sh` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
 | Een melding met `$'\r'` of `bad interpreter` | Het script heeft Windows-regeleinden gekregen. Haal de repo opnieuw op met `git clone`; `.gitattributes` houdt de scripts dan op LF. |
