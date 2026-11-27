@@ -30,7 +30,7 @@ Het script blijft op één plek staan, in `~/gitTooling`. De aliassen verwijzen 
 gpi
 ```
 
-`gpi` haalt de nieuwe versie op (`git pull` in `~/gitTooling`), draait `installeer.sh` opnieuw zodat nieuwe aliassen erbij komen, en laadt de aliassen in het huidige venster.
+`gpi` haalt de nieuwe versie op (`git pull` in `~/gitTooling`). Alleen als er iets nieuws binnenkomt, draait het `installeer.sh` opnieuw, zodat nieuwe aliassen erbij komen. Aan het eind laadt het altijd `~/.bashrc` opnieuw, zodat de aliassen in het huidige venster weer kloppen.
 
 Bestaat `gpi` bij jou nog niet, omdat je hebt geïnstalleerd voordat die alias er was? Doe het dan één keer met de hand:
 
@@ -50,7 +50,7 @@ App.Web           |  1   2 |        |        | ... |
 (root)            |        |        |        | ... |  1   7
 ```
 
-Elke cel bevat twee getallen: links het aantal commits (`#c`), rechts het aantal aangepaste regels, toegevoegd plus verwijderd (`#loc`). Een periode zonder commits blijft leeg.
+Elke cel bevat twee getallen: links het aantal commits (`#c`), rechts het aantal aangepaste regels, toegevoegd plus verwijderd (`#loc`). Met `--commit` of `--loc` zie je er maar één. Een periode zonder commits blijft leeg.
 
 Alleen broncode telt mee: `.cs`, `.vb`, `.cshtml`, `.vbhtml`, `.razor`, `.aspx`, `.ascx`, `.master`, `.js`, `.ts`, `.html`, `.htm` en `.sql`.
 
@@ -79,6 +79,8 @@ Voorbeelden:
 | `gla` | per maand, de laatste 13 maanden | `25 nov`, `25 dec`, ... |
 | `gla -q` | per kwartaal, de laatste 3 jaar | `24 q1`, `24 q2`, ... |
 | `gla -y` | per jaar, de laatste 10 jaar | `17`, `18`, ... |
+| `gla --commit` | alleen het aantal commits | |
+| `gla -q --loc` | per kwartaal, alleen de aangepaste regels; de meeste regels bovenaan | |
 | `gla src` | de projecten staan in de submap `src` | |
 | `gla --van 2025-01 --tot 2025-12` | per maand over 2025 | |
 | `gla -q --van 2023-Q1` | per kwartaal vanaf 2023 | |
@@ -95,6 +97,8 @@ Opties:
 | `solution-map` | map met de projecten als submappen (standaard: de huidige map) |
 | `-q`, `--per-kwartaal` | per kwartaal; standaard de laatste 3 jaar (12 kwartalen, inclusief het lopende) |
 | `-y`, `--per-jaar` | per jaar; standaard de laatste 10 jaar, inclusief het lopende |
+| `--commit` | toon alleen het aantal commits (mag ook als `-commit`) |
+| `--loc` | toon alleen het aantal aangepaste regels (mag ook als `-loc`); de projecten met de meeste regels staan dan bovenaan |
 | `--van PERIODE` | eerste periode: `JJJJ-MM`, bij `-q` `JJJJ-Qn` en bij `-y` `JJJJ` |
 | `--tot PERIODE` | laatste periode, in dezelfde vorm (standaard: de huidige) |
 | `--csv BESTAND` | schrijf de tabel ook als CSV voor Excel (puntkomma's). Elke kolom krijgt daar een eigen kop, zoals `26 jan #c` en `26 jan #loc` |

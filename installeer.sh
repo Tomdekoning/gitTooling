@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Zet de aliassen voor gitTooling in ~/.bashrc:
 #   git-analyse, git-analyze, gla   het analysescript, vanuit elke map
-#   gpi                             gitTooling bijwerken: git pull, dit script
-#                                   opnieuw draaien en de aliassen herladen
+#   gpi                             gitTooling bijwerken (bijwerken.sh): git pull,
+#                                   alleen bij iets nieuws dit script opnieuw,
+#                                   en daarna altijd de aliassen herladen
 # De scripts blijven in deze map staan; de aliassen verwijzen hiernaar.
 # Opnieuw draaien kan geen kwaad, bijvoorbeeld als je deze map hebt verplaatst.
 #
@@ -20,7 +21,7 @@ pad=$(printf '%q' "$map/git-analyse.sh")
 q=$(printf '%q' "$pad")
 analyse="alias git-analyse=$q git-analyze=$q gla=$q  $markering"
 
-bijwerken="git -C $(printf '%q' "$map") pull && bash $(printf '%q' "$map/installeer.sh") && source ~/.bashrc"
+bijwerken="bash $(printf '%q' "$map/bijwerken.sh"); source ~/.bashrc"
 case $bijwerken in
   *\'*) bijwerken=$(printf '%q' "$bijwerken") ;;
   *)    bijwerken="'$bijwerken'" ;;

@@ -19,6 +19,9 @@ De meest actieve projecten staan bovenaan.
   solution-map        map met de projecten als submappen (standaard: huidige map)
   -q, --per-kwartaal  per kwartaal; standaard de laatste 3 jaar (12 kwartalen)
   -y, --per-jaar      per jaar; standaard de laatste 10 jaar
+  --commit            toon alleen het aantal commits
+  --loc               toon alleen het aantal aangepaste regels; de meeste
+                      regels staan dan bovenaan
   --van PERIODE       eerste periode
   --tot PERIODE       laatste periode (standaard: de huidige)
   --csv BESTAND       schrijf de tabel ook als CSV voor Excel (puntkomma's)
@@ -26,6 +29,7 @@ De meest actieve projecten staan bovenaan.
 
 Zonder -q of -y is het per maand, standaard de laatste 13 maanden.
 Een periode schrijf je als JJJJ-MM (maand), JJJJ-Qn (kwartaal) of JJJJ (jaar).
+--commit en --loc mogen ook met één streepje: -commit, -loc.
 
 Alleen commits op de huidige branch tellen, zonder merge-commits, en alleen
 wijzigingen in deze bestandstypes: .${EXTENSIES//|/ .}
@@ -34,7 +38,7 @@ EOF
 
 fout() { echo "Fout: $*" >&2; exit 1; }
 
-soort=maand van='' tot='' csv='' map='.'
+soort=maand toon=beide van='' tot='' csv='' map='.'
 while (( $# )); do
   case $1 in
     --van|--tot|--csv)
@@ -43,6 +47,8 @@ while (( $# )); do
       shift 2 ;;
     -q|--per-kwartaal) soort=kwartaal; shift ;;
     -y|--per-jaar) soort=jaar; shift ;;
+    -commit|--commit) toon=commits; shift ;;
+    -loc|--loc) toon=loc; shift ;;
     -h|--help) gebruik; exit 0 ;;
     -*) echo "Onbekende optie: $1" >&2; gebruik >&2; exit 2 ;;
     *) map=$1; shift ;;
@@ -115,7 +121,7 @@ echo
 # aan de solution-map.
 git -C "$map" -c core.quotepath=off log --no-merges -M --relative --numstat \
     --date=short --format='@@%ad' --since="$sinds 00:00:00" -- . |
-awk -v soort="$soort" -v periodes="$periodes" -v ext="$EXTENSIES" -v csv="$csv" '
+awk -v soort="$soort" -v toon="$toon" -v periodes="$periodes" -v ext="$EXTENSIES" -v csv="$csv" '
 BEGIN {
   FS = "\t"
   n = split(periodes, T, " ")
@@ -158,16 +164,23 @@ function commit_afsluiten(   d) {
   split("", geraakt)
 }
 
-# Sorteervolgorde: meeste commits, dan meeste regels, dan naam (over de hele periode).
+# Sorteervolgorde over de hele periode: meeste commits, dan meeste regels, dan
+# naam. Met --loc eerst de meeste regels.
 function eerder(a, b) {
+  if (toon == "loc" && tl[a] != tl[b]) return tl[a] > tl[b]
   if (tc[a] != tc[b]) return tc[a] > tc[b]
   if (tl[a] != tl[b]) return tl[a] > tl[b]
   return a < b
 }
 
-# Een cel: "#c  #loc", rechts uitgelijnd; leeg als er geen commits waren.
-function cel(cc, ll) {
-  return sprintf(fp, (cc + 0 == 0) ? "" : sprintf(fc, cc, ll + 0))
+# Een cel, rechts uitgelijnd: "#c  #loc", of alleen #c of #loc. Leeg als er
+# geen commits waren.
+function cel(cc, ll,   w) {
+  if (cc + 0 == 0) w = ""
+  else if (toon == "commits") w = cc
+  else if (toon == "loc") w = ll + 0
+  else w = sprintf(fc, cc, ll + 0)
+  return sprintf(fp, w)
 }
 
 /^@@/ {
@@ -203,7 +216,9 @@ END {
   }
 
   # Kolombreedtes: breed genoeg voor de getallen en voor de kolomkop.
-  legenda = "#c  #loc"
+  if (toon == "commits") legenda = "#c"
+  else if (toon == "loc") legenda = "#loc"
+  else legenda = "#c  #loc"
   wn = length("Project") + 2 + length(legenda); wc = 1; wl = 1
   for (i = 1; i <= aantal; i++) {
     d = P[i]
@@ -213,7 +228,7 @@ END {
       if (length(l[d, j] "") > wl) wl = length(l[d, j] "")
     }
   }
-  wp = wc + 2 + wl
+  wp = (toon == "commits") ? wc : (toon == "loc") ? wl : wc + 2 + wl
   for (j = 1; j <= n; j++) if (length(kop(T[j])) > wp) wp = length(kop(T[j]))
   fn = "%-" wn "s"; fc = "%" wc "s  %" wl "s"; fp = "%" wp "s"
 
@@ -227,17 +242,26 @@ END {
     for (j = 1; j <= n; j++) regel = regel " | " cel(c[d, j], l[d, j])
     print regel
   }
+  uitleg = ""
+  if (toon != "loc") uitleg = "#c = aantal commits"
+  if (toon != "commits") uitleg = uitleg (uitleg == "" ? "" : ", ") "#loc = aangepaste regels (toegevoegd + verwijderd)"
   print ""
-  print "#c = aantal commits, #loc = aangepaste regels (toegevoegd + verwijderd)"
+  print uitleg
 
   # CSV: elke kolom een eigen kop, zoals "26 jan #c" en "26 jan #loc".
   if (csv != "") {
     regel = "Project"
-    for (j = 1; j <= n; j++) regel = regel ";" kop(T[j]) " #c;" kop(T[j]) " #loc"
+    for (j = 1; j <= n; j++) {
+      if (toon != "loc") regel = regel ";" kop(T[j]) " #c"
+      if (toon != "commits") regel = regel ";" kop(T[j]) " #loc"
+    }
     print regel > csv
     for (i = 1; i <= aantal; i++) {
       d = P[i]; regel = "\"" d "\""
-      for (j = 1; j <= n; j++) regel = regel ";" (c[d, j] + 0) ";" (l[d, j] + 0)
+      for (j = 1; j <= n; j++) {
+        if (toon != "loc") regel = regel ";" (c[d, j] + 0)
+        if (toon != "commits") regel = regel ";" (l[d, j] + 0)
+      }
       print regel > csv
     }
     close(csv)
