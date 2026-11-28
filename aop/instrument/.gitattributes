@@ -1,0 +1,4 @@
+# Batchbestanden met CRLF, anders kan cmd.exe labels en goto verkeerd lezen.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.snk binary

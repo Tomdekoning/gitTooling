@@ -1,0 +1,4 @@
+# Gebouwde tool (install.bat maakt deze aan)
+.build/
+bin/
+obj/

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    De tool achter install.bat: installeren in een solution, weven tijdens de build, rapport maken.
+    Wordt door install.bat naar .build gepubliceerd en daarna naar <solution>\.smokelog gekopieerd.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- Draait ook op .NET 9, 10, ... (build-agents hebben vaak alleen de nieuwste) -->
+    <RollForward>Major</RollForward>
+    <UseAppHost>false</UseAppHost>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>SmokeLog</AssemblyName>
+    <RootNamespace>SmokeTool</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="8.0.1" />
+    <!-- Alleen om SmokeLog.Runtime.dll naast de tool te krijgen; de tool roept hem niet aan. -->
+    <ProjectReference Include="..\SmokeLog.Runtime\SmokeLog.Runtime.csproj" />
+    <None Include="SmokeLog.targets" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="LEESMIJ.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

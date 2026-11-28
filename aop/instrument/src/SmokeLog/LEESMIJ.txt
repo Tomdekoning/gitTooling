@@ -1,0 +1,32 @@
+SmokeLog: dode code vinden
+==========================
+
+Deze map is neergezet door gitTooling/aop/instrument/install.bat. Hij hoort in git, zodat de
+build-agent hem ook heeft. Directory.Build.targets in de hoofdmap verwijst naar SmokeLog.targets.
+
+Zolang SmokeLog niet op true staat, gebeurt er niets: de build en de DLL's blijven gelijk.
+
+Aanzetten
+  Lokaal:        dotnet build -p:SmokeLog=true
+                 msbuild MijnSolution.sln /p:SmokeLog=true /t:Rebuild   (oude projectstijl)
+                 Visual Studio: start devenv vanuit een prompt waarin  set SmokeLog=true  is gedaan
+  Azure DevOps:  pipeline-variabele SmokeLog = true
+
+Wat er gebeurt
+  Elke methode en constructor uit deze solution schrijft bij de eerste aanroep één regel naar
+  C:\smokelog\<machine>_<proces>_<pid>_<tijd>.hits (of naar SMOKELOG_DIR als die is gezet;
+  lukt schrijven niet, dan naar %TEMP%\smokelog). Daarna kost een aanroep alleen een bool-check.
+
+Rapport
+  dotnet .smokelog\SmokeLog.dll report C:\smokelog <bin-, publish- of solutionmap>
+  (of rapport.bat in gitTooling/aop/instrument)
+
+Inhoud
+  SmokeLog.targets       de koppeling met MSBuild
+  SmokeLog.dll (+ json)  de weaver en de rapportage (.NET 8 of nieuwer)
+  Mono.Cecil*.dll        gebruikt door de weaver
+  SmokeLog.Runtime.dll   gaat mee met de applicatie (netstandard2.0)
+
+Weghalen
+  gitTooling/aop/instrument/uninstall.bat "<solutionmap>", of deze map en de Import-regel in
+  Directory.Build.targets met de hand verwijderen. Bouw daarna opnieuw (Rebuild).

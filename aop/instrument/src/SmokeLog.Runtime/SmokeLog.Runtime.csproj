@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- netstandard2.0: laadt in .NET Framework 4.7.2+ en in .NET 6+ -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <!-- Strong name, zodat ook strong-named assemblies ernaar mogen verwijzen. Geen geheim: alleen identiteit. -->
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>SmokeLog.Runtime.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+</Project>

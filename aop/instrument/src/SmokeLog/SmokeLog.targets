@@ -1,0 +1,89 @@
+<Project>
+  <!--
+    SmokeLog: meet welke methodes en constructors geraakt worden, om dode code te vinden.
+
+    Doet niets, tenzij SmokeLog=true. Dat kan als MSBuild-property of als omgevingsvariabele:
+      dotnet build -p:SmokeLog=true
+      msbuild MijnSolution.sln /p:SmokeLog=true /t:Rebuild
+      Azure DevOps: pipeline-variabele SmokeLog = true (wordt een omgevingsvariabele, MSBuild leest die)
+
+    Wat er dan gebeurt, per C#-, VB- of F#-project:
+      1. na het compileren weeft SmokeLog.dll de eigen assembly in obj\ (dus alleen code uit deze
+         solution, geen NuGet-pakketten); de geweven DLL gaat daarna de normale weg naar bin,
+         publish en het build-artifact;
+      2. SmokeLog.Runtime.dll gaat als referentie mee naar bin en publish (en bij .NET in deps.json).
+
+    Een project niet meten: <SmokeLogSkip>true</SmokeLogSkip> in het projectbestand.
+    Testprojecten (IsTestProject, of een naam die op .Test/.Tests/.UnitTests eindigt) worden niet gemeten.
+
+    Geïnstalleerd met gitTooling/aop/instrument/install.bat; weghalen met uninstall.bat.
+  -->
+
+  <PropertyGroup>
+    <_SmokeLogHome>$(MSBuildThisFileDirectory)</_SmokeLogHome>
+    <_SmokeLogCode>false</_SmokeLogCode>
+    <_SmokeLogCode Condition="'$(MSBuildProjectExtension)' == '.csproj' or '$(MSBuildProjectExtension)' == '.vbproj' or '$(MSBuildProjectExtension)' == '.fsproj'">true</_SmokeLogCode>
+    <_SmokeLogOn>false</_SmokeLogOn>
+    <_SmokeLogOn Condition="'$(_SmokeLogCode)' == 'true' and '$(SmokeLog)' == 'true'">true</_SmokeLogOn>
+
+    <SmokeLogSkip Condition="'$(SmokeLogSkip)' == '' and '$(IsTestProject)' == 'true'">true</SmokeLogSkip>
+    <SmokeLogSkip Condition="'$(SmokeLogSkip)' == '' and ($(MSBuildProjectName.EndsWith('.Test')) or $(MSBuildProjectName.EndsWith('.Tests')) or $(MSBuildProjectName.EndsWith('.UnitTests')))">true</SmokeLogSkip>
+    <!-- Tijdelijk hulpproject van WPF (markup compile): niet weven. -->
+    <SmokeLogSkip Condition="'$(SmokeLogSkip)' == '' and $(MSBuildProjectName.Contains('_wpftmp'))">true</SmokeLogSkip>
+
+    <!-- Onder 'dotnet build' wijst DOTNET_HOST_PATH naar dotnet; onder Visual Studio/msbuild.exe nemen we dotnet uit PATH. -->
+    <_SmokeLogDotnet>dotnet</_SmokeLogDotnet>
+    <_SmokeLogDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</_SmokeLogDotnet>
+  </PropertyGroup>
+
+  <!--
+    De runtime meenemen. Ook in projecten die zelf niet gemeten worden (zoals tests), want die laden
+    geweven DLL's van andere projecten.
+  -->
+  <ItemGroup Condition="'$(_SmokeLogOn)' == 'true'">
+    <Reference Include="SmokeLog.Runtime">
+      <HintPath>$(_SmokeLogHome)SmokeLog.Runtime.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!--
+    Aan of uit zetten verandert geen bronbestand. Dit vlagbestand wel, zodat de compiler opnieuw
+    draait en er geen oude (on)geweven DLL in obj blijft staan. Bij een wissel gaat ook deps.json weg:
+    de SDK ziet dat bestand anders als actueel, en dan ontbreekt SmokeLog.Runtime erin (of blijft hij staan).
+  -->
+  <Target Name="_SmokeLogFlag" BeforeTargets="CoreCompile" Condition="'$(_SmokeLogCode)' == 'true'">
+    <ReadLinesFromFile File="$(IntermediateOutputPath)smokelog.flag" Condition="Exists('$(IntermediateOutputPath)smokelog.flag')">
+      <Output TaskParameter="Lines" PropertyName="_SmokeLogPrevious" />
+    </ReadLinesFromFile>
+    <Delete Files="$(ProjectDepsFilePath);$(PublishDir)$(ProjectDepsFileName)"
+            Condition="'$(_SmokeLogPrevious)' != '$(_SmokeLogOn)' and '$(ProjectDepsFileName)' != ''" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)smokelog.flag" Lines="$(_SmokeLogOn)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <CustomAdditionalCompileInputs Include="$(IntermediateOutputPath)smokelog.flag" />
+      <FileWrites Include="$(IntermediateOutputPath)smokelog.flag" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_SmokeLogWeave"
+          AfterTargets="CoreCompile"
+          Condition="'$(_SmokeLogOn)' == 'true' and '$(SmokeLogSkip)' != 'true' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(IntermediateAssembly)"
+          Outputs="$(IntermediateOutputPath)smokelog.woven">
+    <PropertyGroup>
+      <_SmokeLogKey></_SmokeLogKey>
+      <_SmokeLogKey Condition="'$(SignAssembly)' == 'true' and '$(DelaySign)' != 'true' and '$(PublicSign)' != 'true' and '$(AssemblyOriginatorKeyFile)' != ''">$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(AssemblyOriginatorKeyFile)'))</_SmokeLogKey>
+    </PropertyGroup>
+
+    <!-- Waar de referenties staan, voor het geval de weaver een type moet opzoeken. -->
+    <WriteLinesToFile File="$(IntermediateOutputPath)smokelog.refs" Lines="@(ReferencePath)" Overwrite="true" />
+
+    <Exec Command="&quot;$(_SmokeLogDotnet)&quot; &quot;$(_SmokeLogHome)SmokeLog.dll&quot; weave &quot;@(IntermediateAssembly->'%(FullPath)')&quot; --refs &quot;$(IntermediateOutputPath)smokelog.refs&quot; --key &quot;$(_SmokeLogKey)&quot;"
+          StandardOutputImportance="high" />
+
+    <Touch Files="$(IntermediateOutputPath)smokelog.woven" AlwaysCreate="true" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)smokelog.refs;$(IntermediateOutputPath)smokelog.woven" />
+    </ItemGroup>
+  </Target>
+</Project>
