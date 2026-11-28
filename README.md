@@ -11,6 +11,7 @@ Na de installatie werken deze commando's in elke map:
 | `gla` | activiteit per project: commits en aangepaste regels per maand, kwartaal of jaar | `git-analyse.sh` |
 | `git-analyse`, `git-analyze` | hetzelfde als `gla` | `git-analyse.sh` |
 | `fnet` | alle .NET-projecten onder de huidige map, met hun map | `fnet.sh` |
+| `fdeps` | afhankelijkheden tussen die projecten, direct en getrapt, naar een `.txt` | `fdeps.sh` |
 | `gpi` | gitTooling bijwerken en de shortcuts opnieuw installeren | `bijwerken.sh` |
 
 Elk commando kent `--help`.
@@ -153,10 +154,73 @@ De mappen `bin`, `obj`, `packages`, `node_modules`, `.vs` en `.git` worden overg
 | `fnet src` | alleen onder de submap `src` |
 | `fnet ~/source` | in al je repos tegelijk |
 
+## fdeps
+
+Zoekt alle .NET-projecten onder de solution-map, op elke diepte, en schrijft in `afhankelijkheden.txt` hoe ze van elkaar afhangen. Bedoeld om te zien wat je uit een grote solution kunt halen, en wat je eerst kunt bevriezen.
+
+Per project staat erin:
+
+- **hangt direct af van:** de projecten waar het naar verwijst, en hoe;
+- **hangt indirect af van:** de getrapte afhankelijkheden, met erachter via welke directe afhankelijkheid ze binnenkomen;
+- **direct en totaal gebruikt door:** de andere richting, wie dit project nodig heeft;
+- **laag:** 0 als het nergens van afhangt, anders 1 hoger dan zijn hoogste afhankelijkheid.
+
+```
+Web  (web, laag 3)
+  bestand: Web/Web.csproj
+  in:      MijnSolution.sln
+  hangt direct af van (2):
+    Data  project
+    Deep  project
+  hangt indirect af van (3):
+    Common  via Data
+    Core    via Data
+    Shared  via Data
+  direct gebruikt door (1):
+    Web.Tests
+  totaal gebruikt door (1):
+    Web.Tests
+```
+
+Bovenaan het bestand staan een overzicht per laag, de bibliotheken die geen ander project gebruikt, de projecten die in geen `.sln` staan en de waarschuwingen. Op het scherm komt een korte samenvatting.
+
+Geef je met `--houd` op welke applicaties je onderhoudt, dan berekent `fdeps` wat die nodig hebben, getrapt. De rest is een kandidaat om uit de solution te halen. Tests die alleen projecten raken die je houdt, staan apart.
+
+| Commando | Wat het doet |
+|---|---|
+| `fdeps` | alle projecten onder de huidige map, naar `afhankelijkheden.txt` |
+| `fdeps && start afhankelijkheden.txt` | hetzelfde, en het resultaat openen in Kladblok |
+| `fdeps 'C:\Repos\MijnSolution'` | een andere map; `/c/Repos/MijnSolution` mag ook |
+| `fdeps src` | alleen onder de submap `src` |
+| `fdeps MijnSolution.sln` | alleen de projecten in die solution tellen als "in de .sln" |
+| `fdeps -o deps.txt` | het resultaat in `deps.txt` |
+| `fdeps --houd 'Portaal.Web,Beheer.*'` | wat die applicaties nodig hebben, en wat weg kan |
+| `fdeps --houd houden.txt` | hetzelfde, met een naam per regel in `houden.txt` (`#` is commentaar) |
+
+Een naam bij `--houd` is een projectnaam, assemblynaam, map of pad; `*` mag als jokerteken.
+
+`fdeps` herkent deze verwijzingen:
+
+| Hoe | Waar het staat |
+|---|---|
+| `project` | `<ProjectReference>` in het projectbestand, ook met backslashes, andere hoofdletters of `$(SolutionDir)` |
+| `dll` | `<Reference>` naar een dll die een project uit deze map bouwt. Die dll heet naar `<AssemblyName>`, niet naar de map |
+| `shared` | een shared project (`<Import>` van een `.projitems`) |
+| `sln` | alleen in de `.sln`: de verwijzingen van een Web Site-project, en de bouwvolgorde (`ProjectDependencies`) |
+| `nuget` | `<PackageReference>` naar een pakket dat een project uit deze map bouwt, of een dll uit `packages\`. Dat is een vaste versie, geen broncode: `fdeps` volgt die verwijzing niet verder |
+
+Verwijzingen in XML-commentaar tellen niet mee. De mappen `bin`, `obj`, `packages`, `node_modules`, `.vs` en `.git` worden overgeslagen, ook als ze met een hoofdletter geschreven zijn (`Bin`, `Packages`). Projectbestanden en `.sln`-bestanden mogen Windows-regeleinden hebben en UTF-8 of UTF-16 zijn.
+
+`fdeps` gebruikt alleen wat in Git Bash zit: bash, gawk, find en sort. Geen PowerShell, geen `dotnet`.
+
+Waarschuwingen staan bovenaan het bestand: cycli, verwijzingen naar projecten die niet bestaan of buiten de map liggen, projecten in een `.sln` die niet op schijf staan, twee projecten die dezelfde dll bouwen, en `<Reference>`s naar de dll van een ander project. Die laatste horen een `<ProjectReference>` te zijn, anders is de bouwvolgorde niet gegarandeerd.
+
+Wat `fdeps` niet ziet: assemblies die via reflectie, plugins, configuratie of DI-scanning worden geladen, en gebruik vanuit andere repositories. "Door niemand gebruikt" betekent dus: kandidaat, niet zeker.
+
 ## Problemen
 
 | Melding | Oplossing |
 |---|---|
-| `gla: command not found` (of `fnet`, `gpi`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
-| `No such file or directory` met een pad naar `git-analyse.sh` of `fnet.sh` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
+| `gla: command not found` (of `fnet`, `fdeps`, `gpi`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
+| `No such file or directory` met een pad naar `git-analyse.sh`, `fnet.sh` of `fdeps.sh` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
 | Een melding met `$'\r'` of `bad interpreter` | Het script heeft Windows-regeleinden gekregen. Haal de repo opnieuw op met `git clone`; `.gitattributes` houdt de scripts dan op LF. |
