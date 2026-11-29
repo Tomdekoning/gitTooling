@@ -87,21 +87,65 @@ gla
 
 Een Windows-pad als `C:\Repos\MijnSolution` schrijf je in Git Bash als `/c/Repos/MijnSolution`. Het script telt alleen de branch die uitgecheckt is.
 
-Voorbeelden:
+Voorbeelden. De opties mogen in elke volgorde staan, en de map mag ertussen.
+
+**Per maand, kwartaal of jaar**
 
 | Commando | Wat het doet | Kolommen |
 |---|---|---|
 | `gla` | per maand, de laatste 13 maanden | `25 nov`, `25 dec`, ... |
 | `gla -q` | per kwartaal, de laatste 3 jaar | `24 q1`, `24 q2`, ... |
 | `gla -y` | per jaar, de laatste 10 jaar | `17`, `18`, ... |
-| `gla --commit` | alleen het aantal commits | |
-| `gla -q --loc` | per kwartaal, alleen de aangepaste regels; de meeste regels bovenaan | |
-| `gla src` | de projecten staan in de submap `src` | |
-| `gla --van 2025-01 --tot 2025-12` | per maand over 2025 | |
-| `gla -q --van 2023-Q1` | per kwartaal vanaf 2023 | |
-| `gla -y --van 2020 --tot 2024` | per jaar over 2020 tot en met 2024 | |
-| `gla --csv rapport.csv && start rapport.csv` | ook als CSV opslaan en in Excel openen | |
-| `gla --help` | alle opties | |
+
+**Eén getal in plaats van twee**
+
+| Commando | Wat het doet |
+|---|---|
+| `gla --commit` | per maand, alleen het aantal commits |
+| `gla --loc` | per maand, alleen de aangepaste regels; de meeste regels bovenaan |
+| `gla -q --commit` | per kwartaal, alleen het aantal commits |
+| `gla -q --loc` | per kwartaal, alleen de aangepaste regels |
+| `gla -y --commit` | per jaar, alleen het aantal commits |
+| `gla -y --loc` | per jaar, alleen de aangepaste regels |
+
+**Een eigen begin en eind**
+
+| Commando | Wat het doet |
+|---|---|
+| `gla --van 2025-01 --tot 2025-12` | per maand over 2025 |
+| `gla --van 2026-01` | per maand vanaf januari 2026 tot nu |
+| `gla --tot 2025-12` | per maand, de 13 maanden tot en met december 2025 |
+| `gla --van 2026-01 --loc` | per maand vanaf januari 2026, alleen de aangepaste regels |
+| `gla -q --van 2023-Q1` | per kwartaal vanaf 2023 tot nu |
+| `gla -q --van 2024-Q1 --tot 2024-Q4` | per kwartaal over 2024 |
+| `gla -q --van 2024-Q1 --commit` | per kwartaal vanaf 2024, alleen het aantal commits |
+| `gla -y --van 2020 --tot 2024` | per jaar over 2020 tot en met 2024 |
+| `gla -y --van 2015 --loc` | per jaar vanaf 2015, alleen de aangepaste regels |
+
+Zonder `--van` geldt de standaardlengte: 13 maanden, 12 kwartalen of 10 jaar, eindigend bij `--tot` of bij vandaag.
+
+**Een andere map**
+
+| Commando | Wat het doet |
+|---|---|
+| `gla src` | de projecten staan in de submap `src` |
+| `gla -q src` | hetzelfde, per kwartaal |
+| `gla -y --loc src` | hetzelfde, per jaar en alleen de aangepaste regels |
+| `gla /c/Repos/MijnSolution` | een andere solution, zonder er naartoe te gaan |
+| `gla -y /c/Repos/MijnSolution` | hetzelfde, per jaar |
+
+**Naar Excel**
+
+| Commando | Wat het doet |
+|---|---|
+| `gla --csv rapport.csv` | de tabel ook als CSV opslaan |
+| `gla --csv rapport.csv && start rapport.csv` | hetzelfde, en meteen in Excel openen |
+| `gla -q --csv kwartalen.csv && start kwartalen.csv` | per kwartaal naar Excel |
+| `gla -y --csv jaren.csv && start jaren.csv` | per jaar naar Excel |
+| `gla --van 2025-01 --tot 2025-12 --csv 2025.csv` | alleen 2025, naar CSV |
+| `gla -y --loc src --csv regels.csv` | per jaar, alleen regels, map `src`, naar CSV |
+
+Met `gla --help` zie je alle opties.
 
 `git-analyse`, `git-analyze` en `gla` doen precies hetzelfde.
 
@@ -144,17 +188,61 @@ De meest actieve mappen staan bovenaan, en binnen een map de meest actieve commi
 
 Een map is standaard een submap van de solution-map, net als een project bij `gla`. Met `-d 2` (`--diepte 2`) kijk je een niveau dieper, bijvoorbeeld `src/App.Core` in plaats van `src`. Een bestand dat minder diep ligt, telt bij de map waar het in staat; een bestand in de solution-map zelf bij `(root)`.
 
+Voorbeelden. Net als bij `gla` mogen de opties in elke volgorde staan.
+
+**Per maand, kwartaal of jaar**
+
 | Commando | Wat het doet |
 |---|---|
 | `gca` | per maand, de laatste 13 maanden |
 | `gca -q` | per kwartaal, de laatste 3 jaar |
 | `gca -y` | per jaar, de laatste 10 jaar |
+
+**Eén getal in plaats van twee**
+
+| Commando | Wat het doet |
+|---|---|
+| `gca --commit` | per maand, alleen het aantal commits |
+| `gca --loc` | per maand, alleen de aangepaste regels; de meeste regels bovenaan |
+| `gca -q --commit` | per kwartaal, alleen het aantal commits |
+| `gca -q --loc` | per kwartaal, alleen de aangepaste regels |
 | `gca -y --commit` | per jaar, alleen het aantal commits |
-| `gca -q --loc` | per kwartaal, alleen de aangepaste regels; de meeste regels bovenaan |
+| `gca -y --loc` | per jaar, alleen de aangepaste regels |
+
+**Een eigen begin en eind**
+
+| Commando | Wat het doet |
+|---|---|
+| `gca --van 2025-01 --tot 2025-12` | per maand over 2025 |
+| `gca --van 2026-01` | per maand vanaf januari 2026 tot nu |
+| `gca --tot 2025-12` | per maand, de 13 maanden tot en met december 2025 |
+| `gca -q --van 2024-Q1 --tot 2024-Q4` | per kwartaal over 2024 |
+| `gca -y --van 2020 --tot 2024` | per jaar over 2020 tot en met 2024 |
+| `gca -y --van 2015 --commit` | per jaar vanaf 2015, alleen het aantal commits |
+
+**Dieper of een andere map**
+
+| Commando | Wat het doet |
+|---|---|
 | `gca -d 2` | twee niveaus diep, bijvoorbeeld `src/App.Core` |
-| `gca src` | de projecten staan in de submap `src` |
-| `gca -y --csv committers.csv && start committers.csv` | ook als CSV opslaan en in Excel openen |
-| `gca --help` | alle opties |
+| `gca -d 2 -q` | twee niveaus diep, per kwartaal |
+| `gca -d 2 -y --loc` | twee niveaus diep, per jaar, alleen de aangepaste regels |
+| `gca -d 3 --commit` | drie niveaus diep, alleen het aantal commits |
+| `gca src` | de mappen staan in de submap `src` |
+| `gca -q src` | hetzelfde, per kwartaal |
+| `gca /c/Repos/MijnSolution` | een andere solution, zonder er naartoe te gaan |
+
+**Naar Excel**
+
+| Commando | Wat het doet |
+|---|---|
+| `gca --csv committers.csv` | de tabel ook als CSV opslaan |
+| `gca -y --csv committers.csv && start committers.csv` | per jaar naar Excel |
+| `gca -q --loc --csv regels.csv && start regels.csv` | per kwartaal, alleen regels, naar Excel |
+| `gca -d 2 -y --csv diep.csv` | twee niveaus diep, per jaar, naar CSV |
+| `gca --van 2025-01 --tot 2025-12 --csv 2025.csv` | alleen 2025, naar CSV |
+
+Met `gca --help` zie je alle opties.
 
 De CSV heeft een rij per map en committer, met de kolommen `Map` en `Committer` vooraan en zonder totaalregels. Zo kun je in Excel filteren of een draaitabel maken.
 
@@ -233,6 +321,9 @@ Geef je met `--houd` op welke applicaties je onderhoudt, dan berekent `fdeps` wa
 | `fdeps -o deps.txt` | het resultaat in `deps.txt` |
 | `fdeps --houd 'Portaal.Web,Beheer.*'` | wat die applicaties nodig hebben, en wat weg kan |
 | `fdeps --houd houden.txt` | hetzelfde, met een naam per regel in `houden.txt` (`#` is commentaar) |
+| `fdeps --houd houden.txt -o deps.txt` | hetzelfde, naar `deps.txt` |
+| `fdeps src --houd 'Portaal.*'` | alleen onder `src`, en alleen `Portaal.*` houden |
+| `fdeps MijnSolution.sln --houd houden.txt -o deps.txt && start deps.txt` | één solution, wat weg kan, en het resultaat openen |
 
 Een naam bij `--houd` is een projectnaam, assemblynaam, map of pad; `*` mag als jokerteken.
 
