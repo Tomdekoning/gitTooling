@@ -10,6 +10,7 @@ Na de installatie werken deze commando's in elke map:
 |---|---|---|
 | `gla` | activiteit per project: commits en aangepaste regels per maand, kwartaal of jaar | `git-analyse.sh` |
 | `git-analyse`, `git-analyze` | hetzelfde als `gla` | `git-analyse.sh` |
+| `gca` | committers per map: commits en aangepaste regels per committer, per maand, kwartaal of jaar | `git-committers.sh` |
 | `fnet` | alle .NET-projecten onder de huidige map, met hun map | `fnet.sh` |
 | `fdeps` | afhankelijkheden tussen die projecten, direct en getrapt, naar een `.txt` | `fdeps.sh` |
 | `gpi` | gitTooling bijwerken en de shortcuts opnieuw installeren | `bijwerken.sh` |
@@ -123,6 +124,42 @@ Per maand wordt de tabel zo'n 150 tot 200 tekens breed. Maak het venster breed o
 
 Hoe er geteld wordt, en waarom, staat in [git-analyse-prompt.md](git-analyse-prompt.md).
 
+## gca: committers per map
+
+Toont per map wie er gecommit heeft, met per periode het aantal commits en het aantal aangepaste regels code. Het werkt net als `gla`: dezelfde opties (`-q`, `-y`, `--commit`, `--loc`, `--van`, `--tot`, `--csv`), dezelfde bestandstypes en dezelfde telling. Het verschil is dat elke map een totaalregel krijgt, met daaronder een regel per committer.
+
+```
+Map / committer  #c  #loc | 26 jan | 26 feb | 26 mrt | ... | 26 nov
+--------------------------------------------------------------------
+App.Core                  |  1  10 |        |  1  20 | ... |
+  Piet                    |        |        |  1  20 | ... |
+  Jan Jansen              |  1  10 |        |        | ... |
+
+App.Web                   |  1   5 |        |        | ... |  1   2
+  Jan Jansen              |  1   5 |        |        | ... |
+  Piet                    |        |        |        | ... |  1   2
+```
+
+De meest actieve mappen staan bovenaan, en binnen een map de meest actieve committers. Een committer is de auteur van de commit. Staat er een `.mailmap` in de repo, dan worden de namen daarmee samengevoegd (handig als iemand onder twee namen of e-mailadressen commit).
+
+Een map is standaard een submap van de solution-map, net als een project bij `gla`. Met `-d 2` (`--diepte 2`) kijk je een niveau dieper, bijvoorbeeld `src/App.Core` in plaats van `src`. Een bestand dat minder diep ligt, telt bij de map waar het in staat; een bestand in de solution-map zelf bij `(root)`.
+
+| Commando | Wat het doet |
+|---|---|
+| `gca` | per maand, de laatste 13 maanden |
+| `gca -q` | per kwartaal, de laatste 3 jaar |
+| `gca -y` | per jaar, de laatste 10 jaar |
+| `gca -y --commit` | per jaar, alleen het aantal commits |
+| `gca -q --loc` | per kwartaal, alleen de aangepaste regels; de meeste regels bovenaan |
+| `gca -d 2` | twee niveaus diep, bijvoorbeeld `src/App.Core` |
+| `gca src` | de projecten staan in de submap `src` |
+| `gca -y --csv committers.csv && start committers.csv` | ook als CSV opslaan en in Excel openen |
+| `gca --help` | alle opties |
+
+De CSV heeft een rij per map en committer, met de kolommen `Map` en `Committer` vooraan en zonder totaalregels. Zo kun je in Excel filteren of een draaitabel maken.
+
+Telt een commit in een map voor meerdere committers? Nee: een commit heeft één auteur. De totaalregel van een map is dus de som van de committers eronder. Raakt een commit meerdere mappen, dan telt hij net als bij `gla` in elke map als 1 commit.
+
 ## fnet
 
 Toont alle .NET-projecten onder de map waar je staat, met de map waarin elk project staat:
@@ -221,6 +258,6 @@ Wat `fdeps` niet ziet: assemblies die via reflectie, plugins, configuratie of DI
 
 | Melding | Oplossing |
 |---|---|
-| `gla: command not found` (of `fnet`, `fdeps`, `gpi`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
-| `No such file or directory` met een pad naar `git-analyse.sh`, `fnet.sh` of `fdeps.sh` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
+| `gla: command not found` (of `gca`, `fnet`, `fdeps`, `gpi`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
+| `No such file or directory` met een pad naar `git-analyse.sh`, `git-committers.sh`, `fnet.sh` of `fdeps.sh` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
 | Een melding met `$'\r'` of `bad interpreter` | Het script heeft Windows-regeleinden gekregen. Haal de repo opnieuw op met `git clone`; `.gitattributes` houdt de scripts dan op LF. |

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Zet de aliassen voor gitTooling in ~/.bashrc:
 #   git-analyse, git-analyze, gla   het analysescript, vanuit elke map
+#   gca                             committers per map (git-committers.sh)
 #   fnet                            alle .NET-projecten onder de huidige map vinden
 #   fdeps                           afhankelijkheden tussen die projecten, direct en getrapt
 #   gpi                             gitTooling bijwerken (bijwerken.sh): git pull,
@@ -22,6 +23,7 @@ markering='# gitTooling: git-analyse'
 pad=$(printf '%q' "$map/git-analyse.sh")
 q=$(printf '%q' "$pad")
 analyse="alias git-analyse=$q git-analyze=$q gla=$q  $markering"
+gca="alias gca=$(printf '%q' "$(printf '%q' "$map/git-committers.sh")")  $markering"
 fnet="alias fnet=$(printf '%q' "$(printf '%q' "$map/fnet.sh")")  $markering"
 fdeps="alias fdeps=$(printf '%q' "$(printf '%q' "$map/fdeps.sh")")  $markering"
 
@@ -36,7 +38,7 @@ gpi="alias gpi=$bijwerken  $markering"
 touch "$rc"
 tijdelijk=$(mktemp)
 grep -v -F "$markering" "$rc" > "$tijdelijk" || true
-printf '%s\n' "$analyse" "$fnet" "$fdeps" "$gpi" >> "$tijdelijk"
+printf '%s\n' "$analyse" "$gca" "$fnet" "$fdeps" "$gpi" >> "$tijdelijk"
 cat "$tijdelijk" > "$rc"
 rm -f "$tijdelijk"
 
@@ -50,9 +52,10 @@ fi
 
 echo "Aliassen staan in $rc:"
 echo "  $analyse"
+echo "  $gca"
 echo "  $fnet"
 echo "  $fdeps"
 echo "  $gpi"
 echo
 echo "Laad ze met een nieuw Git Bash-venster of met: source ~/.bashrc (gpi doet dat zelf)."
-echo "Daarna werken gla (git-analyse, git-analyze), fnet en fdeps in elke map, en werk je gitTooling bij met gpi."
+echo "Daarna werken gla (git-analyse, git-analyze), gca, fnet en fdeps in elke map, en werk je gitTooling bij met gpi."
