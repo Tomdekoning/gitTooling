@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Queries>
+  <Group Name="Dode code (gitTooling)" Active="True" ShownInReport="True">
+    <Query Active="True" DisplayList="True" DisplayStat="False" DisplaySelectionView="False" IsCriticalRule="False"><![CDATA[// <Name>Dode code: niet bereikbaar vanuit de forms</Name>
+warnif count > 0
+// Startpunten: elke Form (constructor) en Sub Main. Van daaruit volgt de regel alle aanroepen,
+// overrides, interface-implementaties en framework-callbacks. Wat daarbuiten valt, staat in de lijst.
+// Anders dan de standaardregel "Potentially Dead Methods" telt Public hier gewoon mee, en worden
+// ook cycli gevonden (A roept B aan, B roept A aan, verder roept niemand ze aan).
+// Zie ndepend/README.md in gitTooling.
+
+// ---- Instellingen ----
+// true:  elke Form is een startpunt (veilig: ook forms die via reflectie of een menutabel opengaan).
+// false: alleen Sub Main / My.Application. Dan zie je ook forms die nooit geopend worden.
+let alleFormsAlsStart = true
+// true: Public properties van objecten die ergens aangemaakt worden, tellen als gebruikt
+//       (databinding, DataGridView, PropertyGrid en serialisatie lezen ze via reflectie).
+let propertiesViaReflectie = true
+// true: elke Sub X(sender As Object, e As ...EventArgs) telt als gebruikt. Alleen aanzetten als
+//       handlers met Handles/AddHandler ten onrechte in de lijst staan.
+let handlersAltijdLevend = false
+
+let geen = new IMethod[0]
+
+// ---- Hulptabellen ----
+// Wie overschrijft of implementeert deze methode? (ook interfaces en framework-methodes)
+let overschrijvers = Application.Methods
+   .SelectMany(m => m.OverriddensBase.Select(b => new { b, m }))
+   .ToLookup(x => x.b, x => x.m)
+// Wat het framework zelf aanroept zodra een object bestaat: overrides van OnLoad, OnPaint, WndProc,
+// Dispose, ToString enz., en implementaties van IComparer, IDisposable, INotifyPropertyChanged enz.
+let callbacks = Application.Methods
+   .Where(m => m.IsFinalizer || m.OverriddensBase.Any(b => b.IsThirdParty))
+   .ToLookup(m => m.ParentType)
+let constructors = Application.Methods.Where(m => m.IsConstructor).ToLookup(m => m.ParentType)
+let statischeConstructors = Application.Methods.Where(m => m.IsClassConstructor).ToLookup(m => m.ParentType)
+let publicProperties = Application.Methods
+   .Where(m => (m.IsPropertyGetter || m.IsPropertySetter) && m.IsPublic)
+   .ToLookup(m => m.ParentType)
+// Lambda's, closures, async en iterators: de compiler zet die in geneste types.
+let gegenereerd = Application.Methods
+   .Where(m => m.ParentType.IsGeneratedByCompiler && m.ParentType.IsNested)
+   .SelectMany(m => m.ParentType.OutterTypes.Select(o => new { o, m }))
+   .ToLookup(x => x.o, x => x.m)
+// VB: My.Forms.Form2 en My.Application maken objecten aan met New T. Dat is geen zichtbare aanroep.
+let isMy = new Func<IMethod, bool>(m =>
+   m.ParentType.ParentNamespace.Name == "My" || m.ParentType.ParentNamespace.Name.EndsWith(".My"))
+let formsPerNaam = Application.Types
+   .Where(t => t.DeriveFrom("System.Windows.Forms.Form"))
+   .ToLookup(t => t.ParentAssembly.Name + "|" + t.Name)
+
+// ---- Van een bereikte methode naar wat daardoor ook bereikt wordt ----
+let volgende = new Func<IEnumerable<IMethod>, IEnumerable<IMethod>>(ms => ms.SelectMany(m =>
+      m.MethodsCalled
+      .Concat(overschrijvers[m])
+      .Concat(statischeConstructors[m.ParentType])
+      .Concat(gegenereerd[m.ParentType])
+      .Concat(m.IsConstructor ? callbacks[m.ParentType] : geen)
+      .Concat(m.IsConstructor && propertiesViaReflectie ? publicProperties[m.ParentType] : geen)
+      .Concat(isMy(m) ? constructors[m.ParentType] : geen)
+      .Concat(isMy(m) && m.ParentType.Name.EndsWith("MyForms") && m.SimpleName.StartsWith("get_")
+              ? formsPerNaam[m.ParentType.ParentAssembly.Name + "|" + m.SimpleName.Substring(4)]
+                   .SelectMany(t => constructors[t])
+              : geen)
+   ).Distinct())
+
+let startpunten = Application.Methods.Where(m =>
+      m.IsEntryPoint
+   || (alleFormsAlsStart && m.IsConstructor && m.ParentType.DeriveFrom("System.Windows.Forms.Form"))
+   || (handlersAltijdLevend && m.Name.Contains("(Object,") && m.Name.EndsWith("EventArgs)")))
+
+let bereikbaar = startpunten.FillIterative(volgende)
+let levend = bereikbaar.DefinitionDomain.ToHashSetEx()
+let levendeTypes = levend.Select(m => m.ParentType).ToHashSetEx()
+
+// ---- Resultaat ----
+// heleTypeDood = true: niets van deze class wordt bereikt, de hele class is kandidaat.
+from m in JustMyCode.Methods
+where !levend.Contains(m)
+   && !m.IsAbstract
+   && !m.IsGeneratedByCompiler
+   && !m.ParentType.IsInterface
+   && !m.ParentType.IsDelegate
+let heleTypeDood = !levendeTypes.Contains(m.ParentType)
+orderby heleTypeDood descending, m.NbLinesOfCode descending
+select new { m, heleTypeDood, regels = m.NbLinesOfCode, aangeroepenDoor = m.MethodsCallingMe }
+]]></Query>
+    <Query Active="True" DisplayList="True" DisplayStat="False" DisplaySelectionView="False" IsCriticalRule="False"><![CDATA[// <Name>Blinde vlekken: late binding en reflectie</Name>
+warnif count > 0
+// Deze methodes roepen iets aan via een naam (een string) in plaats van direct. De regel
+// "Dode code: niet bereikbaar vanuit de forms" ziet niet wat er dan aangeroepen wordt. Wat alleen
+// zo gebruikt wordt, staat daar ten onrechte als dood.
+// In VB komt late binding vooral door Option Strict Off: een aanroep op een variabele van type Object.
+from m in JustMyCode.Methods
+let viaNaam = m.MethodsCalled.Where(c =>
+      c.ParentType.FullName == "Microsoft.VisualBasic.CompilerServices.NewLateBinding"
+   || c.ParentType.FullName == "Microsoft.VisualBasic.CompilerServices.LateBinding"
+   || (c.ParentType.FullName == "Microsoft.VisualBasic.Interaction" && c.SimpleName == "CallByName")
+   || (c.ParentType.FullName == "System.Activator" && c.SimpleName.StartsWith("CreateInstance"))
+   || (c.ParentType.FullName == "System.Type"
+         && (c.SimpleName == "GetType" || c.SimpleName == "InvokeMember"
+             || c.SimpleName == "GetMethod" || c.SimpleName == "GetProperty"))
+   || (c.ParentType.FullName == "System.Reflection.Assembly" && c.SimpleName.StartsWith("Load"))
+   || (c.ParentType.FullName == "System.Reflection.MethodBase" && c.SimpleName == "Invoke")
+   || (c.ParentType.FullName == "System.Reflection.PropertyInfo"
+         && (c.SimpleName == "GetValue" || c.SimpleName == "SetValue")))
+where viaNaam.Any()
+orderby viaNaam.Count() descending
+select new { m, viaNaam, regels = m.NbLinesOfCode }
+]]></Query>
+  </Group>
+</Queries>
