@@ -1,6 +1,6 @@
 # gitTooling
 
-Scripts voor .NET-solutions in git: statistieken over wijzigingen en een overzicht van alle projecten. Bedoeld voor Git Bash op Windows; werkt ook in bash op macOS en Linux.
+Scripts voor .NET-solutions in git: statistieken over wijzigingen, een overzicht van alle projecten, en een check of elk project een pdb krijgt (nodig voor code coverage). Bedoeld voor Git Bash op Windows; werkt ook in bash op macOS en Linux.
 
 ## Shortcuts
 
@@ -13,6 +13,9 @@ Na de installatie werken deze commando's in elke map:
 | `gca` | committers per map: commits en aangepaste regels per committer, per maand, kwartaal of jaar | `git-committers.sh` |
 | `fnet` | alle .NET-projecten onder de huidige map, met hun map | `fnet.sh` |
 | `fdeps` | afhankelijkheden tussen die projecten, direct en getrapt, naar een `.txt` | `fdeps.sh` |
+| `fpdb` | welke projecten geen pdb krijgen (dan geen code coverage), waarom, en welk script het oplost | `pdb/fpdb.sh` |
+| `fpdb-props`, `fpdb-import`, `fpdb-keten`, `fpdb-project` | de stappen uit dat advies, één script per ingreep | `pdb/` |
+| `fpdb-meet` | met MSBuild meten of elk project echt een pdb krijgt | `pdb/fpdb-meet.sh` |
 | `gpi` | gitTooling bijwerken en de shortcuts opnieuw installeren | `bijwerken.sh` |
 
 Elk commando kent `--help`.
@@ -345,10 +348,32 @@ Waarschuwingen staan bovenaan het bestand: cycli, verwijzingen naar projecten di
 
 Wat `fdeps` niet ziet: assemblies die via reflectie, plugins, configuratie of DI-scanning worden geladen, en gebruik vanuit andere repositories. "Door niemand gebruikt" betekent dus: kandidaat, niet zeker.
 
+## fpdb: pdb's voor code coverage
+
+Zonder pdb slaat de coverage-collector (VSTest met Microsoft Code Coverage) een assembly stil over, en toont SonarQube 0% coverage voor het hele project. Lokaal valt het niet op, want Debug heeft wel een pdb; in de pipeline bouw je Release, en oude projecten hebben daar vaak geen `DebugType`.
+
+`fpdb` rekent per project uit of het een pdb krijgt, en zo niet, waarom niet en welk script het oplost. Het verandert zelf niets. Elke ingreep is een apart script:
+
+| Script | Wanneer |
+|---|---|
+| `fpdb-props` | de meeste gevallen: zet in `Directory.Build.props` een aanvulling voor een lege `DebugType`/`DebugSymbols` |
+| `fpdb-import` | een oud project laadt `Directory.Build.props` niet |
+| `fpdb-keten` | een `Directory.Build.props` in een submap houdt die in de solution-map tegen |
+| `fpdb-project` | de pdb staat in het project zelf uit |
+| `fpdb-meet` | de controle achteraf, met MSBuild |
+
+```bash
+fpdb                 # het advies, met de commando's om te kopiëren
+fpdb-props           # bijvoorbeeld
+fpdb && fpdb-meet    # controleren
+```
+
+Alle scripts kennen `--help`; de scripts die iets veranderen, kennen `-n` om eerst te zien wat er verandert. Hoe het werkt en wat elk script precies doet: [pdb/README.md](pdb/README.md).
+
 ## Problemen
 
 | Melding | Oplossing |
 |---|---|
-| `gla: command not found` (of `gca`, `fnet`, `fdeps`, `gpi`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
-| `No such file or directory` met een pad naar `git-analyse.sh`, `git-committers.sh`, `fnet.sh` of `fdeps.sh` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
+| `gla: command not found` (of `gca`, `fnet`, `fdeps`, `fpdb`, `gpi`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
+| `No such file or directory` met een pad naar `git-analyse.sh`, `git-committers.sh`, `fnet.sh`, `fdeps.sh` of een script in `pdb/` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
 | Een melding met `$'\r'` of `bad interpreter` | Het script heeft Windows-regeleinden gekregen. Haal de repo opnieuw op met `git clone`; `.gitattributes` houdt de scripts dan op LF. |

@@ -4,6 +4,11 @@
 #   gca                             committers per map (git-committers.sh)
 #   fnet                            alle .NET-projecten onder de huidige map vinden
 #   fdeps                           afhankelijkheden tussen die projecten, direct en getrapt
+#   fpdb                            welke projecten geen pdb krijgen (nodig voor code coverage),
+#                                   met per project het script dat het oplost:
+#   fpdb-props, fpdb-import,        de stappen uit dat advies (map pdb/)
+#   fpdb-keten, fpdb-project
+#   fpdb-meet                       met MSBuild meten of elk project een pdb krijgt
 #   gpi                             gitTooling bijwerken (bijwerken.sh): git pull,
 #                                   alleen bij iets nieuws dit script opnieuw,
 #                                   en daarna altijd de aliassen herladen
@@ -26,6 +31,10 @@ analyse="alias git-analyse=$q git-analyze=$q gla=$q  $markering"
 gca="alias gca=$(printf '%q' "$(printf '%q' "$map/git-committers.sh")")  $markering"
 fnet="alias fnet=$(printf '%q' "$(printf '%q' "$map/fnet.sh")")  $markering"
 fdeps="alias fdeps=$(printf '%q' "$(printf '%q' "$map/fdeps.sh")")  $markering"
+pdb=()
+for s in fpdb fpdb-props fpdb-import fpdb-keten fpdb-project fpdb-meet; do
+  pdb+=("alias $s=$(printf '%q' "$(printf '%q' "$map/pdb/$s.sh")")  $markering")
+done
 
 bijwerken="bash $(printf '%q' "$map/bijwerken.sh"); source ~/.bashrc"
 case $bijwerken in
@@ -38,7 +47,7 @@ gpi="alias gpi=$bijwerken  $markering"
 touch "$rc"
 tijdelijk=$(mktemp)
 grep -v -F "$markering" "$rc" > "$tijdelijk" || true
-printf '%s\n' "$analyse" "$gca" "$fnet" "$fdeps" "$gpi" >> "$tijdelijk"
+printf '%s\n' "$analyse" "$gca" "$fnet" "$fdeps" "${pdb[@]}" "$gpi" >> "$tijdelijk"
 cat "$tijdelijk" > "$rc"
 rm -f "$tijdelijk"
 
@@ -55,7 +64,9 @@ echo "  $analyse"
 echo "  $gca"
 echo "  $fnet"
 echo "  $fdeps"
+for a in "${pdb[@]}"; do echo "  $a"; done
 echo "  $gpi"
 echo
 echo "Laad ze met een nieuw Git Bash-venster of met: source ~/.bashrc (gpi doet dat zelf)."
-echo "Daarna werken gla (git-analyse, git-analyze), gca, fnet en fdeps in elke map, en werk je gitTooling bij met gpi."
+echo "Daarna werken gla (git-analyse, git-analyze), gca, fnet, fdeps en fpdb (met fpdb-props, fpdb-import,"
+echo "fpdb-keten, fpdb-project en fpdb-meet) in elke map, en werk je gitTooling bij met gpi."
