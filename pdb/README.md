@@ -2,24 +2,31 @@
 
 Krijgt een project bij het bouwen geen pdb, dan slaat de coverage-collector (VSTest met Microsoft Code Coverage) die assembly stil over. SonarQube toont dan 0% coverage voor het hele project, ook als de tests er gewoon zijn. Lokaal valt het niet op: in Visual Studio bouw je meestal Debug, en daar staat de pdb wel aan. In de pipeline bouw je Release, en oude projecten (vooral VB.NET) hebben daar vaak geen `DebugType`.
 
-`fpdb` zoekt uit welke projecten het betreft, waarom, en welk script het oplost. Elke ingreep is een apart script, zodat je zelf kiest wat je doet.
+`fpdb` zoekt uit welke projecten het betreft, waarom, en welk script het oplost. Elke ingreep is een apart script, zodat je zelf kiest wat je doet. Het advies noemt eerst de oplossing per project (`fpdb-project`) en daarna, als alternatief, de generieke (`fpdb-props`, met `fpdb-import` of `fpdb-keten` waar nodig).
 
 | Script | Wat het doet | Verandert |
 |---|---|---|
 | `fpdb` | advies: welke projecten geen pdb krijgen, waarom, en welk script het oplost | niets |
+| `fpdb-project` | zet de pdb aan in het project zelf: `DebugSymbols` en `DebugType` in de groep van de configuratie | het project |
+| `fpdb-meet` | meet met MSBuild of elk project echt een pdb krijgt | niets |
+| *generiek:* | | |
 | `fpdb-props` | `Directory.Build.props` in de solution-map: vult een lege `DebugType` en `DebugSymbols` aan | `Directory.Build.props` |
 | `fpdb-import` | laat een oud project `Directory.Build.props` laden (import van `Microsoft.Common.props`) | het project |
 | `fpdb-keten` | laat een `Directory.Build.props` in een submap ook die in de solution-map laden | die `Directory.Build.props` |
-| `fpdb-project` | zet de pdb aan in een project waar hij expliciet uit staat | het project |
-| `fpdb-meet` | meet met MSBuild of elk project echt een pdb krijgt | niets |
+
+**Per project of generiek?** `fpdb-project` verandert alleen de Release-groep van de projecten die het nodig hebben: lokaal, zichtbaar in het project zelf, zonder bijwerkingen. De generieke route regelt het op één plek, en ook nieuwe projecten krijgen dan vanzelf een pdb. Maar een project dat je met `fpdb-import` of `fpdb-keten` laat meedoen, laadt de hele `Directory.Build.props`, met alles wat daar nu of later in staat, niet alleen de regel voor de pdb.
 
 ## Werkwijze
 
 ```bash
 cd /c/Repos/MijnSolution
-fpdb                        # het advies
-fpdb-import 'Oud/Oud.vbproj'   # de stappen die fpdb noemt, in die volgorde
-fpdb-props
+fpdb                        # het advies, met de commando's om te kopiëren
+fpdb-project -n \
+  'ACF.ClassLibrary/ACF.ClassLibrary.vbproj' \
+  'Oud/Oud.vbproj'          # eerst kijken wat er verandert
+fpdb-project \
+  'ACF.ClassLibrary/ACF.ClassLibrary.vbproj' \
+  'Oud/Oud.vbproj'
 fpdb                        # nog eens: alles "met pdb"?
 fpdb-meet                   # de controle met MSBuild
 ```
@@ -36,29 +43,39 @@ Configuratie:  Release; platform: wat elk project zelf kiest
 Projecten:     13: 4 met pdb, 7 zonder, 1 onzeker, 1 embedded
 
 Zonder pdb (7)
-Project                                   DebugType  DebugSymbols  Oorzaak                                                                   Oplossing
-----------------------------------------  ---------  ------------  ------------------------------------------------------------------------  -----------------------
-ACF.ClassLibrary/ACF.ClassLibrary.vbproj  (leeg)     (leeg)        geen DebugType of DebugSymbols voor Release|AnyCPU                        fpdb-props
-Oud/Oud.vbproj                            (leeg)     (leeg)        laadt geen Directory.Build.props (geen import van Microsoft.Common.props) fpdb-import, fpdb-props
-src/Sub/Sub.vbproj                        (leeg)     (leeg)        src/Directory.Build.props laadt de Directory.Build.props in de ...       fpdb-keten, fpdb-props
-Uit/Uit.csproj                            none       false         DebugType=none in Uit/Uit.csproj [...]                                    fpdb-project
+Project                                   DebugType  DebugSymbols  Oorzaak                                             Oplossing                       Of generiek
+----------------------------------------  ---------  ------------  --------------------------------------------------  ------------------------------  -----------------------
+ACF.ClassLibrary/ACF.ClassLibrary.vbproj  (leeg)     (leeg)        geen DebugType of DebugSymbols voor Release|AnyCPU  fpdb-project                    fpdb-props
+Oud/Oud.vbproj                            (leeg)     (leeg)        geen DebugType of DebugSymbols voor Release|AnyCPU  fpdb-project                    fpdb-import, fpdb-props
+src/Sub/Sub.vbproj                        (leeg)     (leeg)        geen DebugType of DebugSymbols voor Release|AnyCPU  fpdb-project                    fpdb-keten, fpdb-props
+Uit/Uit.csproj                            none       false         DebugType=none in Uit/Uit.csproj [...]              fpdb-project                    -
+Laat/Laat.vbproj                          none       (leeg)        DebugType=none in build/Uit.props [...]             met de hand in build/Uit.props  -
 ...
 
 Advies, in deze volgorde
 ------------------------
-1. fpdb-import: laat 1 project Directory.Build.props laden
-     fpdb-import 'Oud/Oud.vbproj'
-2. fpdb-keten: laat een Directory.Build.props in een submap ook die in de solution-map laden
-     fpdb-keten 'src/Directory.Build.props'   (1 project)
-3. fpdb-props: zet de aanvulling in Directory.Build.props in de solution-map; lost 6 op
-     fpdb-props
-4. fpdb-project: de pdb staat in het project zelf uit (1); alleen als je daar coverage wilt
-     fpdb-project 'Uit/Uit.csproj'
-5. fpdb-meet: controleer met MSBuild wat er echt uitkomt
+1. fpdb-project: zet de pdb aan in het project zelf (6 projecten)
+   Alleen de Release-groep van elk project verandert; verder niets.
+   Is de oorzaak "DebugType=none" of "DebugSymbols=false", dan stond de pdb daar ooit bewust uit.
+     fpdb-project \
+       'ACF.ClassLibrary/ACF.ClassLibrary.vbproj' \
+       'Oud/Oud.vbproj' \
+       ...
+2. Met de hand: een bestand dat na het project komt, zet de pdb weer uit (1)
+     Laat/Laat.vbproj: pas build/Uit.props aan
+3. fpdb-meet: controleer met MSBuild wat er echt uitkomt
      fpdb-meet
+
+Liever generiek, in één keer? Via Directory.Build.props in de solution-map; lost 6 van de 7 op:
+     fpdb-import 'Oud/Oud.vbproj'
+     fpdb-keten 'src/Directory.Build.props'   (1 project)
+     fpdb-props
+   Dan krijgen ook nieuwe projecten vanzelf een pdb.
+   Let op: wat je met fpdb-import of fpdb-keten laat meedoen, laadt de hele
+   Directory.Build.props, niet alleen de regel voor de pdb.
 ```
 
-De commando's kun je zo kopiëren. "Lost 6 op" is uitgerekend: `fpdb` rekent elk project nog een keer door met de stappen erbij.
+De commando's kun je zo kopiëren. Wat er staat, is uitgerekend: `fpdb` rekent elk project nog een keer door met `fpdb-project`, en nog een keer met de generieke stappen. Helpt `fpdb-project` niet, omdat een bestand dat later komt de pdb weer uitzet, dan staat er welk bestand je met de hand aanpast. Een project in UTF-16 sla je eerst op als UTF-8 (in Sublime: File > Save with Encoding > UTF-8); `fpdb` noemt die apart.
 
 | Commando | Wat het doet |
 |---|---|
@@ -88,7 +105,7 @@ Imports van Visual Studio, MSBuild en NuGet volgt het niet; die zetten geen `Deb
 
 ## fpdb-props
 
-Maakt `Directory.Build.props` in de solution-map, of vult een bestaande aan:
+De generieke oplossing. Maakt `Directory.Build.props` in de solution-map, of vult een bestaande aan:
 
 ```xml
 <PropertyGroup Condition="'$(UsingMicrosoftNETSdk)' != 'true'">
@@ -142,12 +159,14 @@ Wat het bestand zelf zet, gaat daarna nog steeds voor.
 
 ## fpdb-project
 
-Voor projecten waar `DebugType` of `DebugSymbols` expliciet uit staat. Dat is meestal ooit bewust gedaan; gebruik het alleen als je voor dat project coverage wilt. Het zet in de PropertyGroup van de configuratie `DebugSymbols` op `true` en `DebugType` op `portable` (met `--waarde pdbonly` een Windows-pdb). Is er geen groep voor de configuratie, dan komt er een bij, vóór de eerste ItemGroup en vóór de import van de build-targets.
+De eerste oplossing in het advies. Het zet in de PropertyGroup van de configuratie (standaard `Release|AnyCPU`, of het platform dat het project zelf kiest) `DebugSymbols` op `true` en `DebugType` op `portable` (met `--waarde pdbonly` een Windows-pdb). Staan die regels er al, dan krijgen ze die waarde; ontbreken ze, dan komen ze erbij. Is er geen groep voor de configuratie, dan komt er een bij, vóór de eerste ItemGroup en vóór de import van de build-targets. Debug en andere configuraties blijven zoals ze zijn.
+
+Staat de pdb in een project expliciet uit (`DebugType none`), dan was dat misschien ooit bewust; `fpdb` laat die oorzaak zien.
 
 | Commando | Wat het doet |
 |---|---|
-| `fpdb-project 'Uit/Uit.csproj'` | Release, met het platform dat het project zelf kiest |
-| `fpdb-project -n 'Uit/Uit.csproj'` | alleen tonen |
+| `fpdb-project 'Oud/Oud.vbproj'` | Release, met het platform dat het project zelf kiest |
+| `fpdb-project -n 'Oud/Oud.vbproj' 'Uit/Uit.csproj'` | twee projecten, alleen tonen |
 | `fpdb-project -c Release -p x86 'X/X.vbproj'` | een andere configuratie of een ander platform |
 
 ## fpdb-meet

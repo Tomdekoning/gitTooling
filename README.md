@@ -14,7 +14,7 @@ Na de installatie werken deze commando's in elke map:
 | `fnet` | alle .NET-projecten onder de huidige map, met hun map | `fnet.sh` |
 | `fdeps` | afhankelijkheden tussen die projecten, direct en getrapt, naar een `.txt` | `fdeps.sh` |
 | `fpdb` | welke projecten geen pdb krijgen (dan geen code coverage), waarom, en welk script het oplost | `pdb/fpdb.sh` |
-| `fpdb-props`, `fpdb-import`, `fpdb-keten`, `fpdb-project` | de stappen uit dat advies, één script per ingreep | `pdb/` |
+| `fpdb-project`, `fpdb-props`, `fpdb-import`, `fpdb-keten` | de stappen uit dat advies, één script per ingreep | `pdb/` |
 | `fpdb-meet` | met MSBuild meten of elk project echt een pdb krijgt | `pdb/fpdb-meet.sh` |
 | `gpi` | gitTooling bijwerken en de shortcuts opnieuw installeren | `bijwerken.sh` |
 
@@ -352,20 +352,20 @@ Wat `fdeps` niet ziet: assemblies die via reflectie, plugins, configuratie of DI
 
 Zonder pdb slaat de coverage-collector (VSTest met Microsoft Code Coverage) een assembly stil over, en toont SonarQube 0% coverage voor het hele project. Lokaal valt het niet op, want Debug heeft wel een pdb; in de pipeline bouw je Release, en oude projecten hebben daar vaak geen `DebugType`.
 
-`fpdb` rekent per project uit of het een pdb krijgt, en zo niet, waarom niet en welk script het oplost. Het verandert zelf niets. Elke ingreep is een apart script:
+`fpdb` rekent per project uit of het een pdb krijgt, en zo niet, waarom niet en welk script het oplost. Het verandert zelf niets. Elke ingreep is een apart script; het advies noemt eerst de oplossing per project, dan de generieke:
 
 | Script | Wanneer |
 |---|---|
-| `fpdb-props` | de meeste gevallen: zet in `Directory.Build.props` een aanvulling voor een lege `DebugType`/`DebugSymbols` |
-| `fpdb-import` | een oud project laadt `Directory.Build.props` niet |
-| `fpdb-keten` | een `Directory.Build.props` in een submap houdt die in de solution-map tegen |
-| `fpdb-project` | de pdb staat in het project zelf uit |
+| `fpdb-project` | eerste keus: zet de pdb aan in het project zelf (`DebugType` in de Release-groep); lokaal, zonder bijwerkingen |
 | `fpdb-meet` | de controle achteraf, met MSBuild |
+| `fpdb-props` | generiek: een aanvulling in `Directory.Build.props` voor een lege `DebugType`/`DebugSymbols`, voor alle projecten tegelijk |
+| `fpdb-import` | generiek: een oud project laadt `Directory.Build.props` niet |
+| `fpdb-keten` | generiek: een `Directory.Build.props` in een submap houdt die in de solution-map tegen |
 
 ```bash
-fpdb                 # het advies, met de commando's om te kopiëren
-fpdb-props           # bijvoorbeeld
-fpdb && fpdb-meet    # controleren
+fpdb                       # het advies, met de commando's om te kopiëren
+fpdb-project 'A/A.vbproj'  # bijvoorbeeld
+fpdb && fpdb-meet          # controleren
 ```
 
 Alle scripts kennen `--help`; de scripts die iets veranderen, kennen `-n` om eerst te zien wat er verandert. Hoe het werkt en wat elk script precies doet: [pdb/README.md](pdb/README.md).

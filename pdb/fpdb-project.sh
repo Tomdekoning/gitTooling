@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # fpdb-project: zet in een projectbestand de pdb aan voor één configuratie (standaard
-# Release), voor projecten waar DebugType of DebugSymbols expliciet uit staat. Dat is
-# meestal ooit bewust gedaan: gebruik het alleen als je voor dat project coverage wilt.
+# Release): DebugSymbols true en DebugType portable in de PropertyGroup van die
+# configuratie. De eerste oplossing die fpdb adviseert: lokaal, zichtbaar in het project,
+# zonder bijwerkingen. Staat de pdb ergens expliciet uit, dan was dat misschien bewust.
 # Uitleg: fpdb-project.sh --help. Hoort bij fpdb (advies).
 
 set -euo pipefail

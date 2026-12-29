@@ -68,5 +68,5 @@ for a in "${pdb[@]}"; do echo "  $a"; done
 echo "  $gpi"
 echo
 echo "Laad ze met een nieuw Git Bash-venster of met: source ~/.bashrc (gpi doet dat zelf)."
-echo "Daarna werken gla (git-analyse, git-analyze), gca, fnet, fdeps en fpdb (met fpdb-props, fpdb-import,"
-echo "fpdb-keten, fpdb-project en fpdb-meet) in elke map, en werk je gitTooling bij met gpi."
+echo "Daarna werken gla (git-analyse, git-analyze), gca, fnet, fdeps en fpdb (met fpdb-project, fpdb-props,"
+echo "fpdb-import, fpdb-keten en fpdb-meet) in elke map, en werk je gitTooling bij met gpi."

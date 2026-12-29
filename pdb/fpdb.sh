@@ -3,8 +3,8 @@
 # Zonder pdb slaat de coverage-collector (VSTest/Microsoft Code Coverage) een assembly
 # stil over, en toont SonarQube 0% coverage voor het hele project.
 # Leest de projectbestanden, Directory.Build.props/.targets en gewone imports, en rekent na
-# wat MSBuild doet. Verandert niets; het advies verwijst naar fpdb-props, fpdb-import,
-# fpdb-keten, fpdb-project en fpdb-meet.
+# wat MSBuild doet. Verandert niets; het advies verwijst eerst naar fpdb-project (per
+# project) en fpdb-meet, en als alternatief naar fpdb-props, fpdb-import en fpdb-keten.
 # Bedoeld voor Git Bash op Windows (bash en gawk, geen PowerShell, geen MSBuild).
 # Uitleg: fpdb.sh --help. Alias voor elke map: zie installeer.sh.
 
@@ -18,16 +18,20 @@ Gebruik: $(basename "$0") [opties] [solution-map | bestand.sln | project]
 
 Zoekt alle .csproj-, .vbproj- en .fsproj-bestanden onder de solution-map (standaard:
 de huidige map) en rekent per project uit of het bij het bouwen een pdb krijgt. Voor
-elk project zonder pdb staat erbij waarom niet en welk script het oplost:
+elk project zonder pdb staat erbij waarom niet en welk script het oplost. Eerst de
+oplossing per project, dan de generieke:
 
+  fpdb-project  zet de pdb aan in het project zelf (DebugType/DebugSymbols in de groep
+                van de configuratie); lokaal en zonder bijwerkingen
+  fpdb-meet     meet met MSBuild wat er echt uitkomt (de controle achteraf)
+
+  Of generiek, voor alle projecten tegelijk:
   fpdb-props    Directory.Build.props in de solution-map: vult een lege DebugType en
-                DebugSymbols aan (portable), voor alle oude projecten tegelijk
+                DebugSymbols aan (portable)
   fpdb-import   een oud project laadt Directory.Build.props niet: voegt de import van
                 Microsoft.Common.props toe
   fpdb-keten    een Directory.Build.props in een submap houdt die in de solution-map
                 tegen: laat hem die ook laden
-  fpdb-project  de pdb staat in het project zelf uit: zet hem aan voor de configuratie
-  fpdb-meet     meet met MSBuild wat er echt uitkomt (de controle achteraf)
 
   -c, --configuratie NAAM  configuratie zoals de build die gebruikt (standaard: Release)
   -p, --platform NAAM      platform; standaard het platform dat elk project zelf kiest.
@@ -132,7 +136,7 @@ function lees(f,   r, n, incom, gt, open, ok) {
   RS = "<"; n = 0; incom = 0; ok = 0
   while ((getline r < f) > 0) {
     ok = 1
-    gsub(/\0/, "", r)
+    if (gsub(/\0/, "", r)) UTF16[f] = 1
     if (incom) { if (index(r, "-->")) incom = 0; continue }
     if (substr(r, 1, 3) == "!--") { if (!index(r, "-->")) incom = 1; continue }
     if (!match(r, /^\/?[A-Za-z_][A-Za-z0-9_.:-]*/)) continue
@@ -273,6 +277,8 @@ function verwerk(f, diepte,   n, k, tag, open, c, w, pg, pgv, pgc, igv, v, oudma
     if (tag == "target") { if (!Z[f, k]) intarget = 1; continue }
     if (tag == "/target") { intarget = 0; continue }
     if (intarget) continue
+    if (SIM == 2 && diepte == 0 && !PROJGEDAAN && !chd && !pg &&
+        (tag == "itemgroup" || (tag == "import" && tolower(open) ~ /\.targets/))) simproj()
 
     # <Choose><When Condition="..."> ... <Otherwise> ... </Choose>
     if (tag == "choose" && !Z[f, k]) { chd++; chgek[chd] = 0; chonb[chd] = 0; cheff[chd] = 0; continue }
@@ -336,13 +342,15 @@ function verwerk(f, diepte,   n, k, tag, open, c, w, pg, pgv, pgc, igv, v, oudma
       } else if (interessant(tag) && !(tag in G)) ONZ[tag] = "voorwaarde " cond " in " kort(f)
     }
   }
+  if (SIM == 2 && diepte == 0 && !PROJGEDAAN) simproj()
   HUIDIGEMAP = oudmap; P["msbuildthisfiledirectory"] = oudmap "/"
   delete BEZIG[f]
 }
 
 # Directory.Build.props/.targets: MSBuild neemt de eerste die het vindt, van de projectmap
-# naar boven. In de simulatie (SIM) staat de aanvulling van fpdb-props in de solution-map,
-# en laadt elke Directory.Build.props in een submap ook die erboven (wat fpdb-keten doet).
+# naar boven. In de generieke simulatie (SIM 1) staat de aanvulling van fpdb-props in de
+# solution-map, en laadt elke Directory.Build.props in een submap ook die erboven (wat
+# fpdb-keten doet).
 function dbprops() {
   if (tolower(P["importdirectorybuildprops"]) == "false" || DBPGEDAAN) return
   DBPGEDAAN = 1
@@ -362,11 +370,11 @@ function zoekboven(d, soort,   f) {
       else INTARGETS++
       verwerk(f, 1)
       if (soort == "targets") { INTARGETS--; return }
-      if (SIM && d == ROOT) simfix()
-      if (SIM && !KETEN[f] && onderroot(d)) { d = mapvan(d); continue }
+      if (SIM == 1 && d == ROOT) simfix()
+      if (SIM == 1 && !KETEN[f] && onderroot(d)) { d = mapvan(d); continue }
       return
     }
-    if (soort == "props" && SIM && d == ROOT) { simfix(); return }
+    if (soort == "props" && SIM == 1 && d == ROOT) { simfix(); return }
     if (d == "") return
     d = mapvan(d)
   }
@@ -375,6 +383,12 @@ function simfix() {
   if (tolower(P["usingmicrosoftnetsdk"]) == "true") return
   if (P["debugsymbols"] == "" && !("debugsymbols" in ONZ)) zet("debugsymbols", "true", "fpdb-props")
   if (P["debugtype"] == "" && !("debugtype" in ONZ)) zet("debugtype", WAARDE, "fpdb-props")
+}
+# Wat fpdb-project doet (SIM 2): DebugSymbols en DebugType in het project zelf, vóór de
+# eerste ItemGroup of import van de build-targets.
+function simproj() {
+  PROJGEDAAN = 1
+  zet("debugsymbols", "true", "fpdb-project"); zet("debugtype", WAARDE, "fpdb-project")
 }
 function sdkprops() { P["usingmicrosoftnetsdk"] = "true"; CPSEEN = 1; dbprops() }
 function sdktargets() { if (P["debugtype"] == "") zet("debugtype", "portable", "SDK-standaard"); dbtargets() }
@@ -414,7 +428,7 @@ function scan(i,   f, k, n, lp) {
 function evalueer(i, sim) {
   delete P; delete G; delete ONZ; delete BRON; delete KETEN; delete BEZIG; delete NG
   SIM = sim; REACH = 0; NEAR = ""; LASTBELOW = ""; CPSEEN = 0; LAAT = ""; NIETGEVOLGD = ""
-  INTARGETS = 0; DBPGEDAAN = 0; DBTGEDAAN = 0
+  INTARGETS = 0; DBPGEDAAN = 0; DBTGEDAAN = 0; PROJGEDAAN = 0
   P["configuration"] = CONF; G["configuration"] = 1
   P["platform"] = PLAT; if (PLAT != "") G["platform"] = 1
   P["debugtype"] = ""; P["debugsymbols"] = ""; P["allowedreferencerelatedfileextensions"] = ""
@@ -425,12 +439,20 @@ function evalueer(i, sim) {
   P["msbuildprojectfile"] = basis(ABS[i])
   P["msbuildprojectname"] = zonderext(basis(ABS[i]))
   if (SDKIMPL[i]) sdkprops()
-  else if (sim && !SDK[i] && !HASCP[i]) dbprops()
+  else if (sim == 1 && !SDK[i] && !HASCP[i]) dbprops()
   verwerk(ABS[i], 0)
   if (SDKIMPL[i]) sdktargets()
   return beoordeel()
 }
 
+# Een commando met de geselecteerde projecten, om te kopiëren; bij meer dan één over
+# meerdere regels met een \ erachter.
+function cmdlijst(prefix, SEL, n,   i, k) {
+  if (n == 1) { for (i = 1; i <= NP; i++) if (SEL[i]) print "     " prefix " " q(TOON[i]); return }
+  print "     " prefix " \\"
+  k = 0
+  for (i = 1; i <= NP; i++) if (SEL[i]) { k++; print "       " q(TOON[i]) (k < n ? " \\" : "") }
+}
 function bronbestand(b) { sub(/ \[.*$/, "", b); return b }
 function toonw(w) { return trim(w) == "" ? "(leeg)" : trim(w) }
 
@@ -456,36 +478,41 @@ BEGIN {
     reach = REACH; lb = LASTBELOW; ng = NIETGEVOLGD
     if (ST[i] != "nee") continue
 
-    # Waarom niet, en wat helpt: rekenen met de stappen erbij.
-    sim = evalueer(i, 1)
-    stap = ""; oorz = ""
+    # Waarom niet.
     dtl = tolower(trim(DT[i])); dsl = tolower(trim(DS[i]))
-    if (!SDK[i] && !HASCP[i]) {
-      stap = "fpdb-import"; nimport++; IMPORT[i] = 1
-      oorz = "laadt geen Directory.Build.props (geen import van Microsoft.Common.props)"
-    } else if (!reach && lb != "") {
-      stap = "fpdb-keten"
-      if (!(lb in KETENSET)) { KETENSET[lb] = 1; KETEN_L[++nketen] = lb }
-      KETENN[lb]++
-      oorz = kort(lb) " laadt de Directory.Build.props in de solution-map niet"
-    }
-    if (oorz == "") {
-      if (dtl == "none") oorz = "DebugType=none in " BDT[i]
-      else if (dtl == "" && dsl == "false") oorz = "DebugSymbols=false in " BDS[i] ", geen DebugType"
-      else if (BDT[i] != "") oorz = "DebugType staat leeg in " BDT[i]
-      else oorz = "geen DebugType of DebugSymbols voor " CONF "|" (PL[i] == "" ? "(geen platform)" : PL[i])
-    }
-    if (sim == "ja") {
-      if (!HEEFTFIX) { stap = plus(stap, "fpdb-props"); nprops++ }
-    } else {
-      # Een aanvulling helpt niet: de waarde staat ergens expliciet. In het project zelf
-      # lost fpdb-project het op; in een ander bestand moet het met de hand.
-      b = (dtl == "none" || BDT[i] != "") ? bronbestand(BDT[i]) : bronbestand(BDS[i])
-      if (b == "" || b == TOON[i]) { stap = plus(stap, "fpdb-project"); PROJECT[i] = 1; nproject++ }
-      else { stap = plus(stap, "met de hand in " b); HAND[i] = b; nhand++ }
-    }
+    noimp = (!SDK[i] && !HASCP[i]); keten = (!noimp && !reach && lb != "")
+    if (dtl == "none") { oorz = "DebugType=none in " BDT[i]; nbewust++ }
+    else if (dtl == "" && dsl == "false") { oorz = "DebugSymbols=false in " BDS[i] ", geen DebugType"; nbewust++ }
+    else if (BDT[i] != "") oorz = "DebugType staat leeg in " BDT[i]
+    else oorz = "geen DebugType of DebugSymbols voor " CONF "|" (PL[i] == "" ? "(geen platform)" : PL[i])
     if (ng != "") oorz = oorz " (let op: import " ng " niet gevolgd)"
-    OORZ[i] = oorz; STAP[i] = stap
+    OORZ[i] = oorz
+
+    # Eerst: de pdb in het project zelf aanzetten (fpdb-project). Helpt dat niet, dan zet
+    # een bestand dat later komt hem weer uit, en moet het daar met de hand.
+    if (evalueer(i, 2) == "ja") {
+      if (ABS[i] in UTF16) { OPL[i] = "UTF-8, dan fpdb-project"; EERSTUTF8[i] = 1; nutf8++ }
+      else { OPL[i] = "fpdb-project"; PROJECT[i] = 1; nproject++ }
+    }
+    else {
+      b = bronbestand(BRON["debugtype"] != "" ? BRON["debugtype"] : BRON["debugsymbols"])
+      if (b == "" || b == "fpdb-project") b = TOON[i]
+      OPL[i] = "met de hand in " b; HAND[i] = b; nhand++
+    }
+
+    # Of generiek: Directory.Build.props, met fpdb-import of fpdb-keten waar nodig.
+    gen = ""
+    if (evalueer(i, 1) == "ja") {
+      if (noimp) { gen = "fpdb-import"; IMPORT[i] = 1; nimport++ }
+      else if (keten) {
+        gen = "fpdb-keten"
+        if (!(lb in KETENSET)) { KETENSET[lb] = 1; KETEN_L[++nketen] = lb }
+        KETENN[lb]++
+      }
+      if (!HEEFTFIX) gen = plus(gen, "fpdb-props")
+      if (gen != "") ngen++
+    }
+    GEN[i] = gen == "" ? "-" : gen
   }
 
   for (i = 1; i <= NP; i++) aantal[ST[i]]++
@@ -513,16 +540,18 @@ BEGIN {
 
   if (aantal["nee"]) {
     w1 = length("Project"); w2 = length("DebugType"); w3 = length("DebugSymbols"); w4 = length("Oorzaak")
+    w5 = length("Oplossing")
     for (i = 1; i <= NP; i++) if (ST[i] == "nee") {
       if (length(TOON[i]) > w1) w1 = length(TOON[i])
       if (length(toonw(DT[i])) > w2) w2 = length(toonw(DT[i]))
       if (length(OORZ[i]) > w4) w4 = length(OORZ[i])
+      if (length(OPL[i]) > w5) w5 = length(OPL[i])
     }
-    f = "%-" w1 "s  %-" w2 "s  %-" w3 "s  %-" w4 "s  %s\n"
+    f = "%-" w1 "s  %-" w2 "s  %-" w3 "s  %-" w4 "s  %-" w5 "s  %s\n"
     print ""; print "Zonder pdb (" aantal["nee"] ")"
-    printf f, "Project", "DebugType", "DebugSymbols", "Oorzaak", "Oplossing"
-    printf f, streep(w1), streep(w2), streep(w3), streep(w4), streep(9)
-    for (i = 1; i <= NP; i++) if (ST[i] == "nee") printf f, TOON[i], toonw(DT[i]), toonw(DS[i]), OORZ[i], STAP[i]
+    printf f, "Project", "DebugType", "DebugSymbols", "Oorzaak", "Oplossing", "Of generiek"
+    printf f, streep(w1), streep(w2), streep(w3), streep(w4), streep(w5), streep(11)
+    for (i = 1; i <= NP; i++) if (ST[i] == "nee") printf f, TOON[i], toonw(DT[i]), toonw(DS[i]), OORZ[i], OPL[i], GEN[i]
   }
 
   if (aantal["onzeker"]) {
@@ -555,28 +584,36 @@ BEGIN {
   print streep(24)
   if (CDREGEL != "") { print "Vanuit de solution-map:"; print "  " CDREGEL; print "" }
   s = 0
-  if (nimport) {
-    printf "%d. fpdb-import: laat %d %s Directory.Build.props laden\n", ++s, nimport, nimport == 1 ? "project" : "projecten"
-    for (i = 1; i <= NP; i++) if (IMPORT[i]) print "     fpdb-import " q(TOON[i])
-  }
-  if (nketen) {
-    printf "%d. fpdb-keten: laat een Directory.Build.props in een submap ook die in de solution-map laden\n", ++s
-    for (k = 1; k <= nketen; k++) printf "     fpdb-keten %s   (%d %s)\n", q(kort(KETEN_L[k])), KETENN[KETEN_L[k]], KETENN[KETEN_L[k]] == 1 ? "project" : "projecten"
-  }
-  if (nprops) {
-    printf "%d. fpdb-props: zet de aanvulling in Directory.Build.props in de solution-map; lost %d op\n", ++s, nprops
-    print "     fpdb-props"
-  }
   if (nproject) {
-    printf "%d. fpdb-project: de pdb staat in het project zelf uit (%d); alleen als je daar coverage wilt\n", ++s, nproject
-    for (i = 1; i <= NP; i++) if (PROJECT[i]) print "     fpdb-project " q(TOON[i]) EXTRA
+    printf "%d. fpdb-project: zet de pdb aan in het project zelf (%d %s)\n", ++s, nproject, nproject == 1 ? "project" : "projecten"
+    print "   Alleen de " CONF "-groep van elk project verandert; verder niets."
+    if (nbewust) print "   Is de oorzaak \"DebugType=none\" of \"DebugSymbols=false\", dan stond de pdb daar ooit bewust uit."
+    cmdlijst("fpdb-project" EXTRA, PROJECT, nproject)
+  }
+  if (nutf8) {
+    printf "%d. Eerst opslaan als UTF-8, dan fpdb-project (%d): fpdb-project past UTF-16 niet aan\n", ++s, nutf8
+    print "   In Sublime: File > Save with Encoding > UTF-8. In Visual Studio: File > Save As >"
+    print "   pijltje bij Save > Save with Encoding > UTF-8."
+    cmdlijst("fpdb-project" EXTRA, EERSTUTF8, nutf8)
   }
   if (nhand) {
-    printf "%d. Met de hand: de pdb staat uit in een gedeeld bestand (%d)\n", ++s, nhand
+    printf "%d. Met de hand: een bestand dat na het project komt, zet de pdb weer uit (%d)\n", ++s, nhand
     for (i = 1; i <= NP; i++) if (i in HAND) print "     " TOON[i] ": pas " HAND[i] " aan"
   }
   printf "%d. fpdb-meet: controleer met MSBuild wat er echt uitkomt%s\n", ++s, aantal["onzeker"] ? ", ook voor de onzekere projecten" : ""
   print "     fpdb-meet" DOELARG EXTRA
+  if (ngen) {
+    print ""
+    printf "Liever generiek, in één keer? Via Directory.Build.props in de solution-map; lost %d van de %d op:\n", ngen, aantal["nee"]
+    if (nimport) cmdlijst("fpdb-import", IMPORT, nimport)
+    for (k = 1; k <= nketen; k++) printf "     fpdb-keten %s   (%d %s)\n", q(kort(KETEN_L[k])), KETENN[KETEN_L[k]], KETENN[KETEN_L[k]] == 1 ? "project" : "projecten"
+    if (!HEEFTFIX) print "     fpdb-props"
+    print "   Dan krijgen ook nieuwe projecten vanzelf een pdb."
+    if (nimport || nketen) {
+      print "   Let op: wat je met fpdb-import of fpdb-keten laat meedoen, laadt de hele"
+      print "   Directory.Build.props, niet alleen de regel voor de pdb."
+    }
+  }
   print ""
   print "Draai daarna fpdb" DOELARG EXTRA " opnieuw."
 }
