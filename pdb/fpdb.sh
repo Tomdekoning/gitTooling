@@ -21,7 +21,7 @@ de huidige map) en rekent per project uit of het bij het bouwen een pdb krijgt. 
 elk project zonder pdb staat erbij waarom niet en welk script het oplost:
 
   fpdb-props    Directory.Build.props in de solution-map: vult een lege DebugType en
-                DebugSymbols aan (pdbonly), voor alle oude projecten tegelijk
+                DebugSymbols aan (portable), voor alle oude projecten tegelijk
   fpdb-import   een oud project laadt Directory.Build.props niet: voegt de import van
                 Microsoft.Common.props toe
   fpdb-keten    een Directory.Build.props in een submap houdt die in de solution-map
@@ -436,7 +436,7 @@ function toonw(w) { return trim(w) == "" ? "(leeg)" : trim(w) }
 
 BEGIN {
   ROOT = ENVIRON["FP_ROOT"]; CONF = ENVIRON["FP_CONF"]; PLAT = ENVIRON["FP_PLAT"]
-  ALLES = ENVIRON["FP_ALLES"] + 0; WAARDE = "pdbonly"; HEEFTFIX = ENVIRON["FP_HEEFTFIX"] + 0
+  ALLES = ENVIRON["FP_ALLES"] + 0; WAARDE = "portable"; HEEFTFIX = ENVIRON["FP_HEEFTFIX"] + 0
   EXTRA = ENVIRON["FP_EXTRA"]; DOELARG = ENVIRON["FP_DOELARG"]; CDREGEL = ENVIRON["FP_CD"]
   lijst = ENVIRON["FP_LIJST"]
 

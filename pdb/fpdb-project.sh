@@ -16,7 +16,7 @@ Zet in elk opgegeven .vbproj, .csproj of .fsproj de PropertyGroup van de configu
 (standaard Release) op:
 
   <DebugSymbols>true</DebugSymbols>
-  <DebugType>pdbonly</DebugType>      (portable bij een SDK-style project)
+  <DebugType>portable</DebugType>
 
 Staan die regels er al, dan krijgen ze deze waarde; ontbreken ze, dan komen ze erbij.
 Heeft het project geen PropertyGroup voor de configuratie, dan komt er een bij, na de
@@ -26,7 +26,7 @@ Debug en andere configuraties blijven zoals ze zijn.
   -c, --configuratie NAAM  configuratie (standaard: Release)
   -p, --platform NAAM      platform; standaard het platform dat het project zelf kiest
                            (<Platform Condition="'\$(Platform)' == ''">), anders AnyCPU
-  --waarde TYPE            pdbonly, portable of full (standaard: pdbonly, SDK: portable)
+  --waarde TYPE            portable (standaard), pdbonly of full
   -n, --proef              toon alleen wat er zou veranderen
   -h, --help               deze uitleg
 
@@ -49,7 +49,7 @@ while (( $# )); do
 done
 (( ${#projecten[@]} )) || { gebruik >&2; exit 2; }
 [[ ${plat,,} == 'any cpu' ]] && plat=AnyCPU
-case $waarde in ''|pdbonly|portable|full) ;; *) fout "--waarde moet pdbonly, portable of full zijn" ;; esac
+case $waarde in ''|pdbonly|portable|full) ;; *) fout "--waarde moet portable, pdbonly of full zijn" ;; esac
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -98,7 +98,7 @@ END {
   }
   if (insp == "") insp = "  "
   if (PLATFORM == "") PLATFORM = "AnyCPU"
-  if (WAARDE == "") WAARDE = SDK ? "portable" : "pdbonly"
+  if (WAARDE == "") WAARDE = "portable"
   label = SDK ? CONF : CONF "|" PLATFORM
 
   laatst = 0

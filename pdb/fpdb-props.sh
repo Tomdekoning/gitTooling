@@ -18,14 +18,14 @@ een bestaande aan, met:
 
   <PropertyGroup Condition="'\$(UsingMicrosoftNETSdk)' != 'true'">
     <DebugSymbols Condition="'\$(DebugSymbols)' == ''">true</DebugSymbols>
-    <DebugType Condition="'\$(DebugType)' == ''">pdbonly</DebugType>
+    <DebugType Condition="'\$(DebugType)' == ''">portable</DebugType>
   </PropertyGroup>
 
 MSBuild laadt dit bestand vóór de rest van elk project. Een project dat zelf DebugType
 of DebugSymbols zet, houdt dus zijn eigen waarde; alleen waar niets staat, komt
-pdbonly. SDK-style projecten hebben al een pdb (portable) en blijven zoals ze zijn.
+portable. SDK-style projecten hebben dat al en blijven zoals ze zijn.
 
-  --waarde TYPE   pdbonly (standaard), portable of full
+  --waarde TYPE   portable (standaard), pdbonly of full
   -n, --proef     toon alleen wat er zou veranderen
   -h, --help      deze uitleg
 
@@ -35,7 +35,7 @@ welke projecten dat nodig hebben.
 EOF
 }
 
-waarde=pdbonly proef=0 map=.
+waarde=portable proef=0 map=.
 while (( $# )); do
   case $1 in
     --waarde)
@@ -47,7 +47,7 @@ while (( $# )); do
     *) map=$1; shift ;;
   esac
 done
-case $waarde in pdbonly|portable|full) ;; *) fout "--waarde moet pdbonly, portable of full zijn" ;; esac
+case $waarde in pdbonly|portable|full) ;; *) fout "--waarde moet portable, pdbonly of full zijn" ;; esac
 map=$(unixpad "$map")
 [[ -d $map ]] || fout "map '$map' bestaat niet"
 map=$(cd "$map" && pwd)

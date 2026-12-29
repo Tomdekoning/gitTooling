@@ -93,22 +93,22 @@ Maakt `Directory.Build.props` in de solution-map, of vult een bestaande aan:
 ```xml
 <PropertyGroup Condition="'$(UsingMicrosoftNETSdk)' != 'true'">
   <DebugSymbols Condition="'$(DebugSymbols)' == ''">true</DebugSymbols>
-  <DebugType Condition="'$(DebugType)' == ''">pdbonly</DebugType>
+  <DebugType Condition="'$(DebugType)' == ''">portable</DebugType>
 </PropertyGroup>
 ```
 
-MSBuild laadt dit bestand vóór de rest van het project. Wat een project zelf zet, gaat dus voor: de Debug-configuratie houdt `full`, een project met `none` houdt `none`. Alleen waar niets staat, komt `pdbonly`. SDK-style projecten hebben al `portable` en blijven ongemoeid.
+MSBuild laadt dit bestand vóór de rest van het project. Wat een project zelf zet, gaat dus voor: de Debug-configuratie houdt `full`, een project met `none` houdt `none`. Alleen waar niets staat, komt `portable`. SDK-style projecten hebben dat al en blijven ongemoeid.
 
 | Commando | Wat het doet |
 |---|---|
 | `fpdb-props` | in de huidige map |
 | `fpdb-props -n` | alleen tonen wat er zou veranderen |
-| `fpdb-props --waarde portable` | `portable` in plaats van `pdbonly` |
+| `fpdb-props --waarde pdbonly` | `pdbonly` (een Windows-pdb) in plaats van `portable` |
 | `fpdb-props /c/Repos/MijnSolution` | in een andere map |
 
 Opnieuw draaien kan geen kwaad: een eerdere aanvulling wordt vervangen, niet verdubbeld. Een bestaand bestand houdt zijn regeleinden, inspringing en BOM.
 
-**pdbonly of portable?** Microsoft Code Coverage leest beide. `pdbonly` (een Windows-pdb) past bij oude .NET Framework-projecten en oudere tooling, en geeft regelnummers in stacktraces op elke .NET Framework-versie. `portable` is kleiner en nodig voor Coverlet, maar regelnummers in stacktraces op .NET Framework krijg je daarmee pas vanaf 4.7.2.
+**portable of pdbonly?** Microsoft Code Coverage leest beide. `portable` is kleiner, werkt ook met Coverlet en is wat SDK-style projecten al gebruiken. Eén ding om te weten: regelnummers in stacktraces op .NET Framework krijg je met `portable` pas vanaf .NET Framework 4.7.2. Draait productie op iets ouders en leveren jullie pdb's mee voor die regelnummers, neem dan `--waarde pdbonly` (een Windows-pdb).
 
 ## fpdb-import
 
@@ -142,7 +142,7 @@ Wat het bestand zelf zet, gaat daarna nog steeds voor.
 
 ## fpdb-project
 
-Voor projecten waar `DebugType` of `DebugSymbols` expliciet uit staat. Dat is meestal ooit bewust gedaan; gebruik het alleen als je voor dat project coverage wilt. Het zet in de PropertyGroup van de configuratie `DebugSymbols` op `true` en `DebugType` op `pdbonly` (`portable` bij SDK-style). Is er geen groep voor de configuratie, dan komt er een bij, vóór de eerste ItemGroup en vóór de import van de build-targets.
+Voor projecten waar `DebugType` of `DebugSymbols` expliciet uit staat. Dat is meestal ooit bewust gedaan; gebruik het alleen als je voor dat project coverage wilt. Het zet in de PropertyGroup van de configuratie `DebugSymbols` op `true` en `DebugType` op `portable` (met `--waarde pdbonly` een Windows-pdb). Is er geen groep voor de configuratie, dan komt er een bij, vóór de eerste ItemGroup en vóór de import van de build-targets.
 
 | Commando | Wat het doet |
 |---|---|
