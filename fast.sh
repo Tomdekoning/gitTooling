@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# fsolution: maakt uit een grote .sln een kleine fast.sln, met alleen het project waar je
+# fast: maakt uit een grote .sln een kleine fast.sln, met alleen het project waar je
 # aan werkt, de tests daarvan, en alles waar die (getrapt) van afhangen.
 # Databaseprojecten gaan er nooit in mee.
 # Bedoeld voor Git Bash op Windows; werkt ook in bash op macOS en Linux.
-# Uitleg: fsolution.sh --help. Alias voor elke map: zie installeer.sh.
+# Uitleg: fast.sh --help. Alias voor elke map: zie installeer.sh.
 
 set -euo pipefail
 
@@ -34,7 +34,7 @@ de projecten zelf veranderen niet. Een bestaande fast.sln wordt overschreven.
                        staan (Project Dependencies in Visual Studio)
   -h, --help           deze uitleg
 
-Voorbeeld: fsolution App.Core && start fast.sln
+Voorbeeld: fast App.Core && start fast.sln
 EOF
 }
 
@@ -110,7 +110,7 @@ else
 fi
 case $sln in
   *.[sS][lL][nN]) ;;
-  *) fout "'$sln' is geen .sln (een .slnx of .slnf kan fsolution niet lezen)" ;;
+  *) fout "'$sln' is geen .sln (een .slnx of .slnf kan fast niet lezen)" ;;
 esac
 cd "$(dirname "$sln")"
 sln=$(basename "$sln")
@@ -460,7 +460,7 @@ function typeguid(i,   s) {
 function schrijfextra(   j, i) {
   for (j = 1; j <= M; j++) {
     i = volg[j]; if (insln[i]) continue
-    if (typeguid(i) == "") { waarschuw("Nodig, maar deze soort kan fsolution niet zelf toevoegen: " pad[i]); overgeslagen++; continue }
+    if (typeguid(i) == "") { waarschuw("Nodig, maar deze soort kan fast niet zelf toevoegen: " pad[i]); overgeslagen++; continue }
     slnguid[i] = pguid[i]
     if (slnguid[i] !~ /^\{[0-9A-F-]+\}$/ || (slnguid[i] in opguid)) slnguid[i] = maakguid(tolower(pad[i]))
     opguid[slnguid[i]] = i; extra[++NX] = i
@@ -587,7 +587,7 @@ BEGIN {
   for (k in dbref) waarschuw("Databaseproject niet meegenomen, terwijl er wel naar verwezen wordt: " dbref[k] " -> " k)
   for (j = 1; j <= ND; j++) waarschuw("Verwijst naar de dll in plaats van het project, dus de bouwvolgorde staat niet vast: " dllref[j])
   for (k in alleenvolg) if (!mee[k]) waarschuw("Staat alleen in de bouwvolgorde en is weggelaten (meenemen: --volgorde): " naam[k] ", voor " naam[alleenvolg[k]])
-  if (ntests > 1) printf "\nNiet alle %d tests nodig? Noem alleen de test die je wilt: fsolution --zonder-tests %s <test>\n", ntests, naam[gevraagd[1]]
+  if (ntests > 1) printf "\nNiet alle %d tests nodig? Noem alleen de test die je wilt: fast --zonder-tests %s <test>\n", ntests, naam[gevraagd[1]]
   if (W) { print ""; print "Let op:"; for (j = 1; j <= W; j++) print "  " wtekst[j] }
 }
 AWK

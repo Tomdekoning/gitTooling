@@ -13,7 +13,7 @@ Na de installatie werken deze commando's in elke map:
 | `gca` | committers per map: commits en aangepaste regels per committer, per maand, kwartaal of jaar | `git-committers.sh` |
 | `fnet` | alle .NET-projecten onder de huidige map, met hun map | `fnet.sh` |
 | `fdeps` | afhankelijkheden tussen die projecten, direct en getrapt, naar een `.txt` | `fdeps.sh` |
-| `fsolution` | een kleine `fast.sln` met alleen een project, zijn tests en wat die nodig hebben | `fsolution.sh` |
+| `fast` | een kleine `fast.sln` met alleen een project, zijn tests en wat die nodig hebben | `fast.sh` |
 | `fpdb` | welke projecten geen pdb krijgen (dan geen code coverage), waarom, en welk script het oplost | `pdb/fpdb.sh` |
 | `fpdb-project`, `fpdb-props`, `fpdb-import`, `fpdb-keten` | de stappen uit dat advies, één script per ingreep | `pdb/` |
 | `fpdb-meet` | met MSBuild meten of elk project echt een pdb krijgt | `pdb/fpdb-meet.sh` |
@@ -349,7 +349,7 @@ Waarschuwingen staan bovenaan het bestand: cycli, verwijzingen naar projecten di
 
 Wat `fdeps` niet ziet: assemblies die via reflectie, plugins, configuratie of DI-scanning worden geladen, en gebruik vanuit andere repositories. "Door niemand gebruikt" betekent dus: kandidaat, niet zeker.
 
-## fsolution: een snelle solution
+## fast: een snelle solution
 
 Maakt uit een grote solution een kleine `fast.sln`, met alleen:
 
@@ -361,7 +361,7 @@ Databaseprojecten (`.sqlproj`, `.dbproj`, SSIS, SSRS) gaan nooit mee. De grote s
 
 ```bash
 cd /c/Repos/MijnSolution
-fsolution App.Core && start fast.sln
+fast App.Core && start fast.sln
 ```
 
 ```
@@ -377,21 +377,21 @@ fast.sln gemaakt: 10 projecten, uit de 171 van Groot.sln.
 
 | Commando | Wat het doet |
 |---|---|
-| `fsolution App.Core` | het project, zijn tests en alles wat die nodig hebben |
-| `fsolution App.Core --zonder-tests` | zonder testprojecten |
-| `fsolution App.Core App.Core.Tests --zonder-tests` | alleen deze ene test erbij, bijvoorbeeld als een integratietest veel projecten meetrekt |
-| `fsolution App.Core Plugin.X` | meer projecten, bijvoorbeeld een plugin die pas tijdens het draaien geladen wordt |
-| `fsolution App.Core --sln Groot.sln` | een bepaalde solution, als er meer in de map staan |
-| `fsolution App.Core --uit fast-core.sln` | een andere bestandsnaam |
-| `fsolution App.Core --volgorde` | ook projecten die alleen in de bouwvolgorde van de solution staan (Project Dependencies) |
+| `fast App.Core` | het project, zijn tests en alles wat die nodig hebben |
+| `fast App.Core --zonder-tests` | zonder testprojecten |
+| `fast App.Core App.Core.Tests --zonder-tests` | alleen deze ene test erbij, bijvoorbeeld als een integratietest veel projecten meetrekt |
+| `fast App.Core Plugin.X` | meer projecten, bijvoorbeeld een plugin die pas tijdens het draaien geladen wordt |
+| `fast App.Core --sln Groot.sln` | een bepaalde solution, als er meer in de map staan |
+| `fast App.Core --uit fast-core.sln` | een andere bestandsnaam |
+| `fast App.Core --volgorde` | ook projecten die alleen in de bouwvolgorde van de solution staan (Project Dependencies) |
 
-`fsolution` zoekt de solution in de huidige map en daarboven; bestanden die met `fast` beginnen, tellen niet mee. `fast.sln` komt naast de grote solution, want dan kloppen de paden, `$(SolutionDir)` en de map `packages`. Configuraties en solution-mappen blijven zoals ze waren. Een nodig project dat niet in de grote solution stond, komt er wel in.
+`fast` zoekt de solution in de huidige map en daarboven; bestanden die met `fast` beginnen, tellen niet mee. `fast.sln` komt naast de grote solution, want dan kloppen de paden, `$(SolutionDir)` en de map `packages`. Configuraties en solution-mappen blijven zoals ze waren. Een nodig project dat niet in de grote solution stond, komt er wel in.
 
 Het volgt `<ProjectReference>` (ook in `Directory.Build.props` en `.targets`), een `<Reference>` naar een dll die een project uit de solution bouwt, shared projects en de verwijzingen van een Web Site. Onder "Let op" staat wat het niet kon volgen of heeft weggelaten.
 
-Wat `fsolution` niet ziet: assemblies die via reflectie, plugins, configuratie of DI-scanning geladen worden. Mis je er een, geef dat project dan ook op. Een `.slnx` kan het niet lezen.
+Wat `fast` niet ziet: assemblies die via reflectie, plugins, configuratie of DI-scanning geladen worden. Mis je er een, geef dat project dan ook op. Een `.slnx` kan het niet lezen.
 
-`fast.sln` is een wegwerpbestand: draai `fsolution` opnieuw als verwijzingen veranderen. Zo houd je het in je eigen kopie buiten git: `echo 'fast*.sln' >> .git/info/exclude`.
+`fast.sln` is een wegwerpbestand: draai `fast` opnieuw als verwijzingen veranderen. Zo houd je het in je eigen kopie buiten git: `echo 'fast*.sln' >> .git/info/exclude`.
 
 ## fpdb: pdb's voor code coverage
 
@@ -419,6 +419,6 @@ Alle scripts kennen `--help`; de scripts die iets veranderen, kennen `-n` om eer
 
 | Melding | Oplossing |
 |---|---|
-| `gla: command not found` (of `gca`, `fnet`, `fdeps`, `fsolution`, `fpdb`, `gpi`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
-| `No such file or directory` met een pad naar `git-analyse.sh`, `git-committers.sh`, `fnet.sh`, `fdeps.sh`, `fsolution.sh` of een script in `pdb/` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
+| `gla: command not found` (of `gca`, `fnet`, `fdeps`, `fast`, `fpdb`, `gpi`) | De aliassen zijn nog niet geladen. Open een nieuw Git Bash-venster of typ `source ~/.bashrc`. Heb je `installeer.sh` gedraaid voordat die alias bestond, werk dan bij zoals onder "Bijwerken" staat. |
+| `No such file or directory` met een pad naar `git-analyse.sh`, `git-committers.sh`, `fnet.sh`, `fdeps.sh`, `fast.sh` of een script in `pdb/` | De alias wijst naar een plek waar het script niet meer staat. Draai `installeer.sh` opnieuw vanaf de juiste plek. |
 | Een melding met `$'\r'` of `bad interpreter` | Het script heeft Windows-regeleinden gekregen. Haal de repo opnieuw op met `git clone`; `.gitattributes` houdt de scripts dan op LF. |
