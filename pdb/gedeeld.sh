@@ -69,20 +69,33 @@ fp_is_sdk() {
   grep -qiE '<Project[^>]*[[:space:]]Sdk[[:space:]]*=|<Sdk[[:space:]]+Name[[:space:]]*=|<Import[^>]*[[:space:]]Sdk[[:space:]]*=' "$1"
 }
 
-# fp_na_project BESTAND REGEL > nieuw
-# Zet REGEL als eerste regel binnen <Project ...>, met dezelfde inspringing en dezelfde
-# regeleinden (CRLF of LF) als de rest van het bestand. Een BOM blijft staan.
+# fp_regeleinde BESTAND: geeft \r (CRLF) of niets (LF) terug, en faalt bij gemengde
+# regeleinden. Telt de bytes zelf met tr en wc, dus los van hoe awk, grep of sed op
+# Windows met \r omgaan. De scripts halen \r bij het lezen weg en zetten bij het
+# schrijven elk regeleinde zelf terug, zodat een bestand nooit van CRLF naar LF gaat.
+fp_regeleinde() {
+  local cr lf
+  cr=$(tr -cd '\r' < "$1" | wc -c | tr -d ' ')
+  lf=$(tr -cd '\n' < "$1" | wc -c | tr -d ' ')
+  if (( cr == 0 )); then printf ''
+  elif (( cr == lf || cr == lf + 1 )); then printf '\r'
+  else return 1
+  fi
+}
+
+# fp_na_project BESTAND REGEL CR > nieuw
+# Zet REGEL als eerste regel binnen <Project ...>, met dezelfde inspringing als de rest van
+# het bestand. Elke regel krijgt regeleinde CR + LF (CR = \r of leeg, van fp_regeleinde).
 fp_na_project() {
   # Via de omgeving: awk -v zou de backslashes in de regel als escapes lezen.
-  FP_NIEUW="$2" "$AWK" '
-    BEGIN { nieuw = ENVIRON["FP_NIEUW"] }
+  FP_NIEUW="$2" FP_CR="$3" "$AWK" -v BINMODE=3 '
+    BEGIN { nieuw = ENVIRON["FP_NIEUW"]; CR = ENVIRON["FP_CR"] }
     FNR == NR {
       if (insp == "" && match($0, /^[ \t]+</)) insp = substr($0, 1, RLENGTH - 1)
       next
     }
     {
-      regel = $0; cr = ""
-      if (sub(/\r$/, "", regel)) cr = "\r"
+      regel = $0; sub(/\r$/, "", regel)
       if (!klaar) {
         if (!zoek && match(regel, /<Project([ \t>]|$)/)) { zoek = 1; start = RSTART }
         if (zoek) {
@@ -90,25 +103,45 @@ fp_na_project() {
           e = index(substr(regel, vanaf), ">")
           if (e) {
             pos = vanaf + e - 1; na = substr(regel, pos + 1)
-            printf "%s%s\n", substr(regel, 1, pos), cr
-            printf "%s%s%s\n", (insp == "" ? "  " : insp), nieuw, cr
-            if (na ~ /[^ \t]/) printf "%s%s\n", na, cr
+            printf "%s%s\n", substr(regel, 1, pos), CR
+            printf "%s%s%s\n", (insp == "" ? "  " : insp), nieuw, CR
+            if (na ~ /[^ \t]/) printf "%s%s\n", na, CR
             klaar = 1; next
           }
         }
       }
-      print
+      printf "%s%s\n", regel, CR
     }
     END { if (!klaar) exit 3 }' "$1" "$1"
 }
 
-# fp_schrijf BESTAND NIEUW PROEF
+# fp_schrijf BESTAND NIEUW PROEF [MAX]
 # Schrijft NIEUW over BESTAND heen, of toont met PROEF=1 alleen het verschil.
+# MAX: zoveel bestaande regels mag de ingreep hooguit veranderen. Zijn het er meer (dan
+# klopt er iets niet, zoals de regeleinden), dan schrijft het niets en geeft het 1 terug.
 fp_schrijf() {
-  local bestand=$1 nieuw=$2 proef=$3
-  if [[ -f $bestand ]] && cmp -s "$bestand" "$nieuw"; then
-    echo "  geen wijziging nodig"
-    return
+  local bestand=$1 nieuw=$2 proef=$3 max=${4:-} weg grootte n
+  if [[ -f $bestand ]]; then
+    # Eindigde het origineel niet op een regeleinde, dan het resultaat ook niet.
+    if [[ -s $bestand && $(tail -c 1 "$bestand" | od -An -tx1 | tr -d ' \n') != 0a ]]; then
+      n=1
+      [[ $(tail -c 2 "$nieuw" | od -An -tx1 | tr -d ' \n') == 0d0a ]] && n=2
+      grootte=$(wc -c < "$nieuw" | tr -d ' ')
+      head -c $(( grootte - n )) "$nieuw" > "$nieuw.eind" && cat "$nieuw.eind" > "$nieuw" && rm -f "$nieuw.eind"
+    fi
+    if cmp -s "$bestand" "$nieuw"; then
+      echo "  geen wijziging nodig"
+      return 0
+    fi
+    if [[ -n $max ]]; then
+      weg=$(diff "$bestand" "$nieuw" | grep -c '^<' || true)
+      if (( weg > max )); then
+        echo "  NIET aangepast: dit zou $weg bestaande regels veranderen, terwijl hooguit $max nodig is." >&2
+        echo "  Meestal zijn dat de regeleinden of de codering. Laat zien wat git ervan vindt met:" >&2
+        echo "    git ls-files --eol -- $(fp_quote "$bestand")" >&2
+        return 1
+      fi
+    fi
   fi
   if (( proef )); then
     if [[ -f $bestand ]]; then

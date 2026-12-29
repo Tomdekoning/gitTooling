@@ -54,8 +54,9 @@ for p in "${projecten[@]}"; do
   if fp_is_utf16 "$bestand"; then echo "  UTF-16: sla het eerst op als UTF-8" >&2; mislukt=1; continue; fi
   if fp_is_sdk "$bestand"; then echo "  SDK-style: laadt Directory.Build.props al"; continue; fi
   if grep -qiE '<Import[^>]*Microsoft\.Common\.props' "$bestand"; then echo "  importeert Microsoft.Common.props al"; continue; fi
-  if ! fp_na_project "$bestand" "$IMPORT" > "$tmp/nieuw"; then echo "  geen <Project> gevonden" >&2; mislukt=1; continue; fi
-  fp_schrijf "$bestand" "$tmp/nieuw" "$proef"
+  if ! cr=$(fp_regeleinde "$bestand"); then echo "  gemengde regeleinden (CRLF en LF door elkaar): pas het met de hand aan" >&2; mislukt=1; continue; fi
+  if ! fp_na_project "$bestand" "$IMPORT" "$cr" > "$tmp/nieuw"; then echo "  geen <Project> gevonden" >&2; mislukt=1; continue; fi
+  fp_schrijf "$bestand" "$tmp/nieuw" "$proef" 1 || mislukt=1
 done
 
 if (( ! proef )); then

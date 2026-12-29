@@ -73,13 +73,14 @@ function past(c,   n, d, l, r) {
   if (l == "$(configuration)") return r == tolower(CONF)
   return 0
 }
-function regel(i,   r) { r = L[i]; sub(/\r$/, "", r); return r }
-function eind(i) { return L[i] ~ /\r$/ ? "\r" : "" }
+# \r is bij het lezen weggehaald; elk regeleinde wordt CR (\r of leeg) plus \n.
+function regel(i) { return L[i] }
+function eind(i) { return CR }
 BEGIN {
   CONF = ENVIRON["FP_CONF"]; PLATFORM = ENVIRON["FP_PLAT"]; WAARDE = ENVIRON["FP_WAARDE"]
-  SDK = ENVIRON["FP_SDK"] + 0; logf = ENVIRON["FP_LOG"]
+  SDK = ENVIRON["FP_SDK"] + 0; logf = ENVIRON["FP_LOG"]; CR = ENVIRON["FP_CR"]
 }
-{ L[++N] = $0 }
+{ r = $0; sub(/\r$/, "", r); L[++N] = r }
 END {
   # Inspringing, standaardplatform, PropertyGroups en de plek voor een nieuwe groep.
   for (i = 1; i <= N; i++) {
@@ -139,8 +140,8 @@ END {
         sub(/>[^<]*</, ">true<", r)
         if (tolower(trim(oud)) != "true") printf "  DebugSymbols %s -> true (regel %d)\n", (trim(oud) == "" ? "(leeg)" : trim(oud)), i > logf
       }
-      print r
-    } else print L[i]
+      printf "%s%s\n", r, CR
+    } else printf "%s%s\n", L[i], CR
   }
 }
 AWK
@@ -151,12 +152,13 @@ for p in "${projecten[@]}"; do
   if [[ ! -f $bestand ]]; then echo "  bestaat niet" >&2; mislukt=1; continue; fi
   case ${bestand,,} in *.csproj|*.vbproj|*.fsproj) ;; *) echo "  geen .csproj, .vbproj of .fsproj" >&2; mislukt=1; continue ;; esac
   if fp_is_utf16 "$bestand"; then echo "  UTF-16: sla het eerst op als UTF-8" >&2; mislukt=1; continue; fi
+  if ! cr=$(fp_regeleinde "$bestand"); then echo "  gemengde regeleinden (CRLF en LF door elkaar): pas het met de hand aan" >&2; mislukt=1; continue; fi
   sdk=0; fp_is_sdk "$bestand" && sdk=1
   : > "$tmp/log"
-  FP_CONF="$conf" FP_PLAT="$plat" FP_WAARDE="$waarde" FP_SDK="$sdk" FP_LOG="$tmp/log" \
-    "$AWK" "$programma" "$bestand" > "$tmp/nieuw"
+  FP_CONF="$conf" FP_PLAT="$plat" FP_WAARDE="$waarde" FP_SDK="$sdk" FP_LOG="$tmp/log" FP_CR="$cr" \
+    "$AWK" -v BINMODE=3 "$programma" "$bestand" > "$tmp/nieuw"
   if ! cmp -s "$bestand" "$tmp/nieuw"; then cat "$tmp/log"; fi
-  fp_schrijf "$bestand" "$tmp/nieuw" "$proef"
+  fp_schrijf "$bestand" "$tmp/nieuw" "$proef" 8 || mislukt=1
 done
 
 if (( ! proef )); then

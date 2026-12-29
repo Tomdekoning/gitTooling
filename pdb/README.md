@@ -167,6 +167,12 @@ MSBuild zoekt het zelf: eerst de variabele `MSBUILD`, dan `msbuild` in het PATH,
 export MSBUILD='C:\Program Files\Microsoft Visual Studio\18\Professional\MSBuild\Current\Bin\MSBuild.exe'
 ```
 
+## Regeleinden en veiligheid
+
+De scripts die iets veranderen, raken alleen de regels die ze toevoegen of aanpassen. Een bestand met CRLF blijft CRLF, een bestand met LF blijft LF; een BOM en een ontbrekend regeleinde aan het eind blijven ook zoals ze waren. De scripts tellen de regeleinden zelf en zetten ze bij het schrijven per regel terug, dus het maakt niet uit hoe awk op Windows met `\r` omgaat.
+
+Daarnaast controleert elk script vóór het schrijven hoeveel bestaande regels er zouden veranderen. Zijn dat er meer dan de ingreep nodig heeft, dan schrijft het niets en meldt het dat. Bekijk dan wat git ervan vindt met `git ls-files --eol -- <bestand>`. Een bestand met CRLF en LF door elkaar passen de scripts niet aan.
+
 ## Wat fpdb niet doet
 
 - **Bestanden in UTF-16** past geen enkel script aan. `fpdb` leest ze wel. Sla ze eerst op als UTF-8.

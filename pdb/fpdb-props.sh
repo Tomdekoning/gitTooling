@@ -79,33 +79,34 @@ if [[ -z $bestand ]]; then
   fp_schrijf "$bestand" "$tmp/nieuw" "$proef"
 else
   fp_is_utf16 "$bestand" && fout "$bestand is UTF-16; sla het op als UTF-8 en draai fpdb-props opnieuw"
-  eol=''; grep -q $'\r$' "$bestand" && eol=$'\r'
+  eol=$(fp_regeleinde "$bestand") || fout "$bestand heeft gemengde regeleinden (CRLF en LF door elkaar); maak ze eerst gelijk"
   insp=$("$AWK" 'match($0, /^[ \t]+</) { print substr($0, 1, RLENGTH - 1); exit }' "$bestand")
   [[ -n $insp ]] || insp='  '
   blok "$eol" "$insp" > "$tmp/blok"
   # Een eerdere aanvulling (van fpdb-props) eruit, de nieuwe vóór de laatste </Project>.
-  "$AWK" -v blokbestand="$tmp/blok" '
-    FNR == NR { if (/<\/Project>/) laatste = FNR; next }
-    oud && /<\/PropertyGroup>/ { oud = 0; next }
+  # \r gaat er bij het lezen af; elk regeleinde wordt CR (\r of leeg) plus \n.
+  FP_CR="$eol" "$AWK" -v BINMODE=3 -v blokbestand="$tmp/blok" '
+    BEGIN { CR = ENVIRON["FP_CR"] }
+    { regel = $0; sub(/\r$/, "", regel) }
+    FNR == NR { if (regel ~ /<\/Project>/) laatste = FNR; next }
+    oud && regel ~ /<\/PropertyGroup>/ { oud = 0; next }
     oud { next }
-    /gitTooling fpdb-props/ { oud = 1; next }
+    regel ~ /gitTooling fpdb-props/ { oud = 1; next }
     FNR == laatste {
-      regel = $0; cr = ""
-      if (sub(/\r$/, "", regel)) cr = "\r"
       p = 0; s = regel
       while ((i = index(s, "</Project>")) > 0) { p += i; s = substr(s, i + 1) }
       voor = substr(regel, 1, p - 1)
-      if (voor ~ /[^ \t]/) printf "%s%s\n", voor, cr
-      while ((getline b < blokbestand) > 0) print b
+      if (voor ~ /[^ \t]/) printf "%s%s\n", voor, CR
+      while ((getline b < blokbestand) > 0) { sub(/\r$/, "", b); printf "%s%s\n", b, CR }
       close(blokbestand)
-      print substr(regel, p) cr
+      printf "%s%s\n", substr(regel, p), CR
       next
     }
-    { print }
+    { printf "%s%s\n", regel, CR }
     END { if (!laatste) exit 3 }' "$bestand" "$bestand" > "$tmp/nieuw" ||
     fout "geen </Project> gevonden in $bestand"
   echo "Directory.Build.props in $(winpad "$map") (bestond al)"
-  fp_schrijf "$bestand" "$tmp/nieuw" "$proef"
+  fp_schrijf "$bestand" "$tmp/nieuw" "$proef" 8 || exit 1
 fi
 
 if (( ! proef )); then
