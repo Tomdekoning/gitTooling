@@ -82,32 +82,83 @@ totaal=$(wc -l < "$tmp/projecten" | tr -d ' ')
 
 echo "MSBuild: ${msb[*]}" >&2
 
-# Eén project meten; schrijft een regel: pad, platform, DebugType, DebugSymbols, pdb, kopieert-pdb.
-meet() {
-  local n=$1 rel=$2 uit json
+# Eén evaluatie door MSBuild. Schrijft per property "naam<TAB>waarde" (naam in kleine
+# letters); faalt met de foutregel van MSBuild. Extra argumenten gaan mee, zoals
+# -p:TargetFramework=net48.
+vraag() {
+  local rel=$1 uit; shift
   local args=(-nologo "-p:Configuration=$conf")
   [[ -n $plat ]] && args+=("-p:Platform=$plat")
-  args+=(-getProperty:Platform -getProperty:DebugType -getProperty:DebugSymbols
-         -getProperty:_DebugSymbolsProduced -getProperty:AllowedReferenceRelatedFileExtensions)
-  uit="$tmp/meting.$n"
-  if json=$("${msb[@]}" "$(winpad "$FP_MAP/${rel#./}")" "${args[@]}" 2>&1); then
-    printf '%s\n' "$json" | "$AWK" -v pad="${rel#./}" '
-      { sub(/\r$/, "") }
-      match($0, /^[ \t]*"[A-Za-z_]+"[ \t]*:[ \t]*"/) {
-        k = $0; sub(/^[ \t]*"/, "", k); sub(/".*/, "", k)
-        v = substr($0, RSTART + RLENGTH); sub(/"[ \t]*,?[ \t]*$/, "", v)
-        W[tolower(k)] = v; gezien = 1
-      }
-      END {
-        if (!gezien) { print pad "\t\t\t\tfout\tgeen uitvoer van MSBuild"; exit }
-        a = tolower(W["allowedreferencerelatedfileextensions"])
-        printf "%s\t%s\t%s\t%s\t%s\t%s\n", pad, W["platform"], W["debugtype"], W["debugsymbols"],
-          (tolower(W["_debugsymbolsproduced"]) == "true" ? "ja" : (tolower(W["debugtype"]) == "embedded" ? "embedded" : "nee")),
-          (a == "" || a ~ /\.pdb/ ? "" : "geen .pdb in AllowedReferenceRelatedFileExtensions")
-      }' > "$uit"
-  else
-    printf '%s\t\t\t\tfout\t%s\n' "${rel#./}" "$({ grep -m1 -iE 'error|fout' <<< "$json" || true; } | tr -d '\r\t')" > "$uit"
+  args+=("$@" -getProperty:Platform -getProperty:DebugType -getProperty:DebugSymbols
+         -getProperty:_DebugSymbolsProduced -getProperty:AllowedReferenceRelatedFileExtensions
+         -getProperty:TargetFramework -getProperty:TargetFrameworks)
+  if ! uit=$("${msb[@]}" "$(winpad "$FP_MAP/${rel#./}")" "${args[@]}" 2>&1); then
+    { grep -m1 -iE 'error|fout' <<< "$uit" || echo "MSBuild faalde"; } | tr -d '\r\t'
+    return 1
   fi
+  "$AWK" '{ sub(/\r$/, "") }
+    match($0, /^[ \t]*"[A-Za-z_]+"[ \t]*:[ \t]*"/) {
+      k = $0; sub(/^[ \t]*"/, "", k); sub(/".*/, "", k)
+      v = substr($0, RSTART + RLENGTH); sub(/"[ \t]*,?[ \t]*$/, "", v)
+      print tolower(k) "\t" v
+    }' <<< "$uit"
+}
+
+# Uit de properties van één evaluatie: platform, DebugType, DebugSymbols, pdb, opmerking.
+# Pdb komt uit _DebugSymbolsProduced. Ontbreekt die (dan was Microsoft.Common.CurrentVersion
+# .targets niet geladen), dan rekenen we hem uit zoals dat bestand het doet.
+samenvat() {
+  "$AWK" -F '\t' '{ W[$1] = $2 }
+    END {
+      p = tolower(W["_debugsymbolsproduced"]); dt = tolower(W["debugtype"]); ds = tolower(W["debugsymbols"])
+      opm = ""
+      if (p == "true") st = "ja"
+      else if (p == "false") st = (dt == "embedded" ? "embedded" : "nee")
+      else {
+        opm = "berekend: _DebugSymbolsProduced ontbreekt"
+        if (dt == "none") st = "nee"
+        else if (dt == "embedded") st = "embedded"
+        else if (dt == "full" || dt == "pdbonly" || dt == "portable") st = "ja"
+        else st = (ds == "true" ? "ja" : "nee")
+      }
+      a = tolower(W["allowedreferencerelatedfileextensions"])
+      if (a != "" && a !~ /\.pdb/) opm = (opm == "" ? "" : opm "; ") "geen .pdb in AllowedReferenceRelatedFileExtensions"
+      printf "%s\t%s\t%s\t%s\t%s\n", W["platform"], W["debugtype"], W["debugsymbols"], st, opm
+    }'
+}
+waarde() { "$AWK" -F '\t' -v k="$1" '$1 == k { print $2; exit }'; }
+
+# Eén project meten; schrijft een regel: pad, platform, DebugType, DebugSymbols, pdb, opmerking.
+# Een project met <TargetFrameworks> (meervoud) meten we per framework: de buitenste
+# evaluatie laadt Microsoft.Common.CurrentVersion.targets niet, en kent
+# _DebugSymbolsProduced dus niet. Zo bouwt MSBuild het ook: per framework.
+meet() {
+  local n=$1 rel=$2 uit w tf tfs t rij st opm per='' slecht='' eerste=''
+  uit="$tmp/meting.$n"
+  rel=${rel#./}
+  if ! w=$(vraag "$rel"); then printf '%s\t\t\t\tfout\t%s\n' "$rel" "$w" > "$uit"; return; fi
+  tf=$(waarde targetframework <<< "$w"); tfs=$(waarde targetframeworks <<< "$w")
+  if [[ -n $tf || -z $tfs ]]; then
+    printf '%s\t%s\n' "$rel" "$(samenvat <<< "$w")" > "$uit"
+    return
+  fi
+  for t in ${tfs//;/ }; do
+    if ! w=$(vraag "$rel" "-p:TargetFramework=$t"); then
+      printf '%s\t\t\t\tfout\t%s: %s\n' "$rel" "$t" "$w" > "$uit"; return
+    fi
+    rij=$(samenvat <<< "$w")
+    [[ -z $eerste ]] && eerste=$rij
+    st=$(cut -f4 <<< "$rij")
+    per+="${per:+, }$t $st"
+    # Het slechtste resultaat telt: nee, dan embedded, dan ja.
+    case $st in
+      nee) slecht=$rij ;;
+      embedded) [[ $(cut -f4 <<< "${slecht:-x}") == nee ]] || slecht=$rij ;;
+    esac
+  done
+  rij=${slecht:-$eerste}
+  opm=$(cut -f5 <<< "$rij")
+  printf '%s\t%s\t%s\n' "$rel" "$(cut -f1-4 <<< "$rij")" "per framework: $per${opm:+; $opm}" > "$uit"
 }
 
 n=0

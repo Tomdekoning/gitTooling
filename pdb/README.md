@@ -173,6 +173,8 @@ Staat de pdb in een project expliciet uit (`DebugType none`), dan was dat missch
 
 Vraagt MSBuild per project wat de evaluatie oplevert, zonder te bouwen (`-getProperty`, MSBuild 17.8 of nieuwer). Het meet meerdere projecten tegelijk. Pdb "ja" betekent: `_DebugSymbolsProduced` is `true`, dus de pdb komt naast de dll.
 
+Een project met `<TargetFrameworks>` (meervoud, ook met één framework erin) meet het per framework, zoals MSBuild het ook bouwt. De buitenste evaluatie van zo'n project laadt `Microsoft.Common.CurrentVersion.targets` niet en kent `_DebugSymbolsProduced` dus niet. Het slechtste framework telt; de opmerking toont ze allemaal, zoals `per framework: netstandard2.0 ja, net48 nee`. Ontbreekt `_DebugSymbolsProduced` toch, dan rekent `fpdb-meet` het uit `DebugType` en `DebugSymbols` uit, en staat er "berekend" bij.
+
 | Commando | Wat het doet |
 |---|---|
 | `fpdb-meet` | alle projecten onder de huidige map; toont de projecten zonder pdb |
