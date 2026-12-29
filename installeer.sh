@@ -4,6 +4,7 @@
 #   gca                             committers per map (git-committers.sh)
 #   fnet                            alle .NET-projecten onder de huidige map vinden
 #   fdeps                           afhankelijkheden tussen die projecten, direct en getrapt
+#   fast                            een snelle fast.sln met alleen wat een project nodig heeft
 #   fpdb                            welke projecten geen pdb krijgen (nodig voor code coverage),
 #                                   met per project het script dat het oplost:
 #   fpdb-props, fpdb-import,        de stappen uit dat advies (map pdb/)
@@ -31,6 +32,7 @@ analyse="alias git-analyse=$q git-analyze=$q gla=$q  $markering"
 gca="alias gca=$(printf '%q' "$(printf '%q' "$map/git-committers.sh")")  $markering"
 fnet="alias fnet=$(printf '%q' "$(printf '%q' "$map/fnet.sh")")  $markering"
 fdeps="alias fdeps=$(printf '%q' "$(printf '%q' "$map/fdeps.sh")")  $markering"
+fast="alias fast=$(printf '%q' "$(printf '%q' "$map/fast.sh")")  $markering"
 pdb=()
 for s in fpdb fpdb-props fpdb-import fpdb-keten fpdb-project fpdb-meet; do
   pdb+=("alias $s=$(printf '%q' "$(printf '%q' "$map/pdb/$s.sh")")  $markering")
@@ -47,7 +49,7 @@ gpi="alias gpi=$bijwerken  $markering"
 touch "$rc"
 tijdelijk=$(mktemp)
 grep -v -F "$markering" "$rc" > "$tijdelijk" || true
-printf '%s\n' "$analyse" "$gca" "$fnet" "$fdeps" "${pdb[@]}" "$gpi" >> "$tijdelijk"
+printf '%s\n' "$analyse" "$gca" "$fnet" "$fdeps" "$fast" "${pdb[@]}" "$gpi" >> "$tijdelijk"
 cat "$tijdelijk" > "$rc"
 rm -f "$tijdelijk"
 
@@ -64,9 +66,10 @@ echo "  $analyse"
 echo "  $gca"
 echo "  $fnet"
 echo "  $fdeps"
+echo "  $fast"
 for a in "${pdb[@]}"; do echo "  $a"; done
 echo "  $gpi"
 echo
 echo "Laad ze met een nieuw Git Bash-venster of met: source ~/.bashrc (gpi doet dat zelf)."
-echo "Daarna werken gla (git-analyse, git-analyze), gca, fnet, fdeps en fpdb (met fpdb-project, fpdb-props,"
+echo "Daarna werken gla (git-analyse, git-analyze), gca, fnet, fdeps, fast en fpdb (met fpdb-project, fpdb-props,"
 echo "fpdb-import, fpdb-keten en fpdb-meet) in elke map, en werk je gitTooling bij met gpi."
