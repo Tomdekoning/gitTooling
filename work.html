@@ -175,6 +175,8 @@
   .zwaarte { grid-column: 2 / -1; align-self: stretch; }
   .baan { grid-column: 2 / -1; align-self: stretch; background: linear-gradient(90deg, var(--lijn) 1px, transparent 1px) 0 0 / calc(100% / var(--n)) 100%; }
   .buitenkwartaal { margin: 0; padding: 6px 20px; position: sticky; left: 0; width: max-content; font-size: 12px; color: var(--zacht); }
+  .teamloos { width: auto; max-width: 100vw; font-weight: 600; color: var(--tekst); }
+  .teamloos button { margin: 0 6px 4px 0; padding: 1px 8px; }
   .blok { margin: 3px 4px; padding: 1px 8px; border: 0; font-weight: 600; font-variant-numeric: tabular-nums; color: #16311f; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 72%, #fff)); }
   .blok.donker { color: #fff; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 85%, #fff)); }
   .blok.geen { color: var(--zacht); background: none; border: 1px dashed var(--zacht); }
@@ -225,7 +227,7 @@
   <div><div v-if="fout" class="melding" role="alert">{{ fout }}</div></div>
 
   <section v-if="tab === 'Gantt'" class="gantt" aria-label="Gantt">
-    <div v-if="!gantt.rijen.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : 'Geen workitems in ' + kwartaalTekst + '. Kies andere kwartalen of teams in de instellingen, of controleer of de sprints in DevOps een begin- en einddatum hebben.' }}</div>
+    <div v-if="!gantt.rijen.length && !gantt.zonderTeam.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : 'Geen workitems in ' + kwartaalTekst + '. Kies andere kwartalen of teams in de instellingen, of controleer of de sprints in DevOps een begin- en einddatum hebben.' }}</div>
     <div v-else class="vel" :style="{ '--n': gantt.kolommen.length || 1 }">
       <div class="ganttkop">
         <div class="ganttrij">
@@ -239,6 +241,7 @@
         </div>
       </div>
       <p v-if="gantt.buiten" class="buitenkwartaal">{{ gantt.buiten === 1 ? '1 workitem staat' : gantt.buiten + ' workitems staan' }} niet in een sprint van de gekozen teams in {{ kwartaalTekst }}.</p>
+      <p v-if="gantt.zonderTeam.length" class="buitenkwartaal teamloos">In een sprint zonder teamcode, dus zonder kolom: <button v-for="w in gantt.zonderTeam" :key="w.id" :title="w.titel + '\n' + w.sprintPad + '\nKlik om te openen in Work'" @click="naarWork(w.id)">{{ w.id }}</button></p>
       <div v-for="r in gantt.rijen" :key="r.item.id" class="ganttrij" :class="{ mist: r.mist }">
         <div class="label"><a :href="link(r.item)" target="_blank" rel="noopener noreferrer" title="Openen in DevOps">{{ r.item.id }}</a><span class="titel" :title="r.item.titel">{{ kort(r.item.titel) }}</span></div>
         <div class="baan"></div>
@@ -716,12 +719,14 @@ function inKwartalen(s, kwartalen) {
 function maakGantt(alleRijen, sprints, kwartalen, teamAan, teamNaam) {
   // Epics en features niet; een taak onder een pbi alleen als die zelf effort heeft.
   const alle = alleRijen.filter(r => r.item && !r.isGroep && (r.item.effort !== null || !r.onderWerk)).map(r => r.item);
-  const gebruikt = new Set(alle.filter(w => w.sprint).map(w => w.sprintPad));
-  let lijst = sprints.filter(s => inKwartalen(s, kwartalen));
-  // Sprints van een team volgen de vinkjes. Zonder teamcode: een lege sprint alleen als die naast een gebruikte staat.
-  const ouders = new Set(lijst.filter(s => gebruikt.has(s.pad)).map(s => s.ouder));
-  lijst = lijst.map(s => ({ ...s, ...ontleedSprint(s.pad) }))
-    .filter(s => s.code ? teamAan(s.code) : gebruikt.has(s.pad) || ouders.has(s.ouder));
+  // Alleen sprints van een aangevinkt team. Wat in een sprint zonder teamcode staat, noemt de pagina apart.
+  // Gebruikt geen enkele sprint een teamcode, dan staan de gebruikte er met hun buren.
+  const inPeriode = sprints.filter(s => inKwartalen(s, kwartalen)).map(s => ({ ...s, ...ontleedSprint(s.pad) }));
+  const metTeams = sprints.some(s => ontleedSprint(s.pad).code);
+  const gebruikt = new Set(alle.map(w => w.sprintPad)), ouders = new Set(inPeriode.filter(s => gebruikt.has(s.pad)).map(s => s.ouder));
+  const lijst = inPeriode.filter(s => metTeams ? s.code && teamAan(s.code) : gebruikt.has(s.pad) || ouders.has(s.ouder));
+  const teamloos = new Set(metTeams ? inPeriode.filter(s => !s.code).map(s => s.pad) : []);
+  const zonderTeam = alle.filter(w => teamloos.has(w.sprintPad));
   if (lijst.every(s => s.start)) lijst.sort((a, b) => a.start.localeCompare(b.start) || a.code.localeCompare(b.code));
 
   const dag = d => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -739,7 +744,7 @@ function maakGantt(alleRijen, sprints, kwartalen, teamAan, teamNaam) {
   const gepland = kolommen.filter(k => k.totaal), gemiddeld = gepland.reduce((t, k) => t + k.totaal, 0) / gepland.length;
   const punten = kolommen.map((k, i) => `${kleurBijDrukte(k.totaal, gemiddeld)} ${((i + 0.2) / kolommen.length * 100).toFixed(2)}% ${((i + 0.8) / kolommen.length * 100).toFixed(2)}%`);
   const verloop = punten.length ? `linear-gradient(90deg, ${punten.join(', ')})` : '';
-  return { rijen, kolommen, verloop, buiten: alle.length - items.length };
+  return { rijen, kolommen, verloop, zonderTeam, buiten: alle.length - items.length - zonderTeam.length };
 }
 
 async function heeftVeld(inst, project, type, veld) {
