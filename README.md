@@ -445,7 +445,9 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 - Een item zonder feature staat direct onder zijn epic; een item zonder epic staat onder "Zonder epic".
 - Klik op Effort of Sprint in de kop om te sorteren, binnen elke epic en feature. Een epic of feature zonder eigen sprint telt als de eerste sprint van wat eronder hangt.
 - Pijltje omhoog en omlaag kiezen het vorige en volgende item. Zoek op een deel van de titel; elke Enter springt naar de volgende treffer.
-- De knop "+ pbi" bij een epic maakt een workitem onder die epic aan, met hetzelfde gebied en dezelfde sprint. Valt het buiten je query, dan blijft het staan (grijs) tot je de pagina sluit.
+- De knop "+ pbi" bij een epic (of de toets +, voor de epic van het gekozen item) opent een venster voor een nieuw pbi: titel, description (Markdown), effort en sprint. Het krijgt het gebied van de epic. Valt het buiten je query, dan blijft het staan (grijs) tot je de pagina sluit.
+- De kleur in de kolom State zegt hoeveel regels de Description heeft: rood tot en met 3, oranje tot en met 10, geel tot en met 20, daarboven groen. Een lange alinea telt voor elke 120 tekens als een regel.
+- Met "reviewed ok" markeer je een item als af: groen met een vinkje. Dat staat alleen in localStorage van je browser, niet in DevOps.
 - Een oranje stip is een wijziging die nog niet is opgeslagen. Die blijft staan als je een ander item kiest of vernieuwt, maar niet als je de pagina sluit.
 - Heeft iemand anders een veld dat jij aanpaste intussen ook gewijzigd, dan slaat Save niets op en vraagt de pagina wat je wilt.
 - Een Description in Markdown blijft Markdown. Afbeeldingen toevoegen kan alleen in DevOps zelf.

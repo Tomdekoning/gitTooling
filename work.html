@@ -44,7 +44,7 @@
   #app { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
   header { display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: var(--vlak); border-bottom: 1px solid var(--lijn); }
   header h1 { font-size: 16px; margin: 0; }
-  header .stand { color: var(--zacht); margin-right: auto; }
+  header .stand { color: var(--zacht); }
   .tandwiel { padding: 5px 8px; display: flex; }
   .melding { padding: 8px 16px; background: var(--foutvlak); color: var(--fout); white-space: pre-line; }
 
@@ -61,9 +61,7 @@
   .rij.groep { cursor: default; }
   .plus { flex: none; padding: 1px 10px; font-size: 13px; font-weight: 600; color: var(--accent); border-color: var(--accent); }
   .plus:hover { background: #0b62b8; border-color: #0b62b8; color: #fff; }
-  .nieuw { display: flex; gap: 8px; align-items: center; padding: 6px 16px 6px 54px; border-bottom: 1px solid var(--lijn); background: var(--gekozen); }
-  .nieuw input { flex: 1; min-width: 0; }
-  .nieuw input, .nieuw select, .zoek input { font: inherit; color: inherit; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 5px 8px; }
+  .zoek input { font: inherit; color: inherit; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 5px 8px; }
   .zoek { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; height: 54px; padding: 0 16px; background: var(--vlak); border-bottom: 1px solid var(--lijn); }
   .zoek .vak { flex: 1; position: relative; display: flex; }
   .zoek svg { position: absolute; left: 10px; top: 9px; color: var(--zacht); pointer-events: none; }
@@ -78,6 +76,8 @@
   .soort { flex: none; font-size: 12px; font-weight: 400; color: var(--zacht); border-left: 4px solid var(--kleur, #888); padding-left: 6px; white-space: nowrap; }
   .stip { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #d67500; }
   .status { color: var(--zacht); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* De kleur laat zien hoeveel tekst de Description heeft; zie kleurVoor(). */
+  .staat { padding: 2px 8px; border-radius: 4px; color: var(--tekst); background: linear-gradient(90deg, color-mix(in srgb, var(--vol) 75%, transparent), color-mix(in srgb, var(--vol) 12%, transparent)); }
   .getal { text-align: right; font-variant-numeric: tabular-nums; }
   .leeg { padding: 40px; color: var(--zacht); text-align: center; }
 
@@ -86,14 +86,18 @@
   .vast { position: sticky; top: 0; z-index: 1; background: var(--vlak); }
   .titelbalk { padding: 12px 20px; border-bottom: 1px solid var(--lijn); }
   .titelbalk h2 { margin: 0; font-size: 18px; }
-  .balk { display: flex; align-items: center; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--lijn); }
+  .balk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--lijn); }
   .balk label { color: var(--zacht); }
   .balk label + label { margin-left: 12px; }
   .balk input, .balk select { font: inherit; color: var(--tekst); background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 5px 8px; margin-left: 4px; }
   .balk input { width: 80px; text-align: right; }
   .balk select { max-width: 280px; }
   .balk [aria-invalid=true] { border-color: var(--fout); }
-  .balk .ruimte { margin-right: auto; }
+  .balk .acties { display: flex; gap: 8px; margin-left: 8px; }
+  .balk .acties.weg { visibility: hidden; } /* houdt zijn plek, zodat de knop ernaast niet verspringt */
+  .pill { border-radius: 999px; border-color: #2b8a57; color: light-dark(#1f7a4a, #6fd3a0); font-weight: 600; white-space: nowrap; }
+  .pill:hover:not(:disabled) { border-color: #2b8a57; background: color-mix(in srgb, #30a46c 18%, transparent); }
+  .pill[aria-pressed=true] { background: #2b8a57; color: #fff; }
   .tekstkop { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
   .tekstkop h3 { margin: 0; font-size: 14px; }
   .balk .wijziging { color: var(--zacht); }
@@ -148,8 +152,10 @@
   dialog h2 { margin: 0 0 12px; font-size: 18px; }
   dialog label { display: block; margin-top: 14px; font-weight: 600; }
   dialog label.vink { font-weight: 400; }
-  dialog input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; font-weight: 400; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; }
+  dialog select, dialog textarea, dialog input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; font-weight: 400; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; }
   dialog small { display: block; color: var(--zacht); margin-top: 3px; }
+  dialog textarea { min-height: 220px; max-height: 50vh; font-weight: 400; }
+  dialog .naast { display: grid; grid-template-columns: 140px 1fr; gap: 16px; }
   dialog .zonder { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--lijn); }
   dialog .zonder small { margin-bottom: 8px; }
   .sleep { display: inline-block; padding: 2px 12px; border: 1px dashed var(--accent); border-radius: 4px; text-decoration: none; cursor: grab; }
@@ -160,12 +166,12 @@
 <body>
 <div id="app" v-cloak>
   <header>
-    <h1>Work</h1>
-    <span class="stand" role="status">{{ stand }}</span>
-    <button @click="laad" :disabled="bezig || !ingesteld" title="Haal de query opnieuw op uit DevOps">{{ bezig ? 'Bezig…' : 'Vernieuwen' }}</button>
     <button class="tandwiel" @click="openInstellingen" title="Instellingen" aria-label="Instellingen">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
+    <h1>Work</h1>
+    <span class="stand" role="status">{{ stand }}</span>
+    <button @click="laad" :disabled="bezig || !ingesteld" title="Haal de query opnieuw op uit DevOps">{{ bezig ? 'Bezig…' : 'Vernieuwen' }}</button>
   </header>
 
   <div><div v-if="fout" class="melding" role="alert">{{ fout }}</div></div>
@@ -181,7 +187,7 @@
         <button :disabled="!zoek.trim() || !rijen.length">Zoek</button>
         <button type="button" @click="klapAlles" :disabled="!rijen.length">{{ allesDicht ? 'Expand all' : 'Collapse all' }}</button>
       </form>
-      <div v-if="!ingesteld" class="leeg">Nog niets ingesteld. Klik rechtsboven op het tandwiel en plak de url van je query.</div>
+      <div v-if="!ingesteld" class="leeg">Nog niets ingesteld. Klik linksboven op het tandwiel en plak de url van je query.</div>
       <div v-else-if="!rijen.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : fout ? '' : 'De query geeft geen workitems.' }}</div>
       <template v-else>
         <div class="rij kop"><span>Titel</span>
@@ -200,20 +206,15 @@
               <span class="soort" :style="{ '--kleur': kleur(r.item.type) }">{{ r.item.type }} {{ r.item.id }}</span>
               <a :href="link(r.item)" target="_blank" rel="noopener noreferrer" :title="r.item.titel + (r.item.buitenQuery ? ' (niet in de query)' : '')">{{ r.item.titel }}</a>
               <span v-if="concepten.has(r.item.id)" class="stip" title="Niet-opgeslagen wijziging"></span>
-              <button v-if="r.item.type === 'Epic'" class="plus" @click.stop="openNieuw(r.item)" title="Nieuw workitem onder deze epic" aria-label="Nieuw workitem onder deze epic">+ pbi</button>
+              <button v-if="r.item.type === 'Epic'" class="plus" @click.stop="openNieuw(r.item)" title="Nieuw pbi onder deze epic (toets: +)">+ pbi</button>
             </template>
             <span v-else class="titel">{{ r.titel }}</span>
           </div>
           <span class="getal" :title="r.isGroep ? 'Som van de workitems hieronder' : ''">{{ getal(r.isGroep ? r.totaal : r.item.effort) }}</span>
           <span class="status" :title="r.item ? r.item.sprintPad : ''">{{ r.item ? r.item.sprint : '' }}</span>
-          <span class="status">{{ r.item ? r.item.status : '' }}</span>
+          <span v-if="r.item" class="status staat" :style="{ '--vol': kleurVoor(r.item) }"
+                :title="(r.item.regels === 1 ? '1 regel' : r.item.regels + ' regels') + ' Description' + (reviewed.has(r.item.id) ? ', reviewed ok' : '')">{{ reviewed.has(r.item.id) ? '✓ ' : '' }}{{ r.item.status }}</span>
         </div>
-        <form v-if="nieuw && nieuw.epic.id === r.sleutel" class="nieuw" @submit.prevent="maakNieuw" @keydown.esc="nieuw = null">
-          <select v-model="nieuw.type" aria-label="Type" :disabled="nieuw.bezig"><option v-for="t in nieuw.types" :key="t">{{ t }}</option></select>
-          <input v-model="nieuw.titel" ref="nieuwTitel" placeholder="Titel van het nieuwe workitem, Enter maakt het aan" aria-label="Titel" maxlength="255" :readonly="nieuw.bezig">
-          <button class="hoofd" :disabled="nieuw.bezig || !nieuw.type || !nieuw.titel.trim()">{{ nieuw.bezig ? 'Bezig…' : 'Save' }}</button>
-          <button type="button" @click="nieuw = null" :disabled="nieuw.bezig">Cancel</button>
-        </form>
         </template>
       </template>
     </section>
@@ -241,10 +242,12 @@
               <select v-model="veldSprint" :disabled="opslaanBezig" @change="zet('sprint', veldSprint)">
                 <option v-for="p in sprintOpties" :key="p.pad" :value="p.pad">{{ p.naam }}</option>
               </select></label>
-            <span class="ruimte"></span>
+            <span class="acties" :class="{ weg: !gewijzigd }">
+              <button @click="annuleer" :disabled="!gewijzigd || opslaanBezig">Cancel</button>
+              <button class="hoofd" @click="slaOp(false)" :disabled="!gewijzigd || opslaanBezig || effortFout">Save</button>
+            </span>
+            <button class="pill" :aria-pressed="reviewed.has(detail.id)" @click="wisselReviewed(detail.id)" title="Markeert dit item als af, alleen in deze browser">{{ reviewed.has(detail.id) ? '✓ ' : '' }}reviewed ok</button>
             <span class="wijziging" role="status">{{ opslaanBezig ? 'Opslaan…' : gewijzigd ? 'Niet opgeslagen' : detail.opgeslagen ? 'Opgeslagen' : '' }}</span>
-            <button @click="annuleer" :disabled="!gewijzigd || opslaanBezig">Cancel</button>
-            <button class="hoofd" @click="slaOp(false)" :disabled="!gewijzigd || opslaanBezig || effortFout">Save</button>
           </div>
         </template>
         </div>
@@ -276,6 +279,33 @@
       </template>
     </section>
   </main>
+
+  <dialog ref="nieuwDialoog" aria-labelledby="nieuwkop" @cancel="nieuw && nieuw.bezig && $event.preventDefault()">
+    <form v-if="nieuw" @submit.prevent="maakNieuw" @keydown.ctrl.enter.prevent="maakNieuw">
+      <h2 id="nieuwkop">Nieuw pbi onder {{ nieuw.epic.titel }}</h2>
+      <label>Title
+        <input v-model="nieuw.titel" ref="nieuwTitel" maxlength="255" required :readonly="nieuw.bezig">
+      </label>
+      <label>Description
+        <textarea v-model="nieuw.tekst" placeholder="Markdown mag" :readonly="nieuw.bezig"></textarea>
+      </label>
+      <div class="naast">
+        <label>Effort
+          <input v-model="nieuw.effort" inputmode="decimal" :readonly="nieuw.bezig">
+        </label>
+        <label>Sprint
+          <select v-model="nieuw.sprint" :disabled="nieuw.bezig">
+            <option v-for="p in metHuidige(nieuw.sprints, nieuw.sprint)" :key="p.pad" :value="p.pad">{{ p.naam }}</option>
+          </select>
+        </label>
+      </div>
+      <p v-if="nieuw.fout" class="fout" role="alert">{{ nieuw.fout }}</p>
+      <div class="knoppen">
+        <button type="button" @click="sluitNieuw" :disabled="nieuw.bezig">Cancel</button>
+        <button class="hoofd" :disabled="nieuw.bezig || !nieuw.titel.trim()">{{ nieuw.bezig ? 'Bezig…' : 'Save' }}</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog ref="dialoog" aria-labelledby="inst">
     <form @submit.prevent="bewaarInstellingen">
@@ -420,7 +450,7 @@ async function vraag(inst, url, opties = {}) {
 const vraagJson = async (...a) => (await vraag(...a)).json();
 
 async function haalItems(inst, basis, ids) {
-  const velden = ['System.Id', 'System.Title', 'System.WorkItemType', 'System.State', 'System.Parent', 'System.TeamProject', 'System.IterationPath', 'System.AreaPath', inst.effortVeld];
+  const velden = ['System.Id', 'System.Title', 'System.WorkItemType', 'System.State', 'System.Parent', 'System.TeamProject', 'System.IterationPath', 'System.AreaPath', VELD_TEKST, inst.effortVeld];
   const blokken = [];
   for (let i = 0; i < ids.length; i += 200) blokken.push(ids.slice(i, i + 200)); // 200 is het maximum per aanroep
   const uit = [];
@@ -432,12 +462,28 @@ async function haalItems(inst, basis, ids) {
   return uit.map(w => naarItem(w, inst));
 }
 
+// Schat hoeveel regels een Description op het scherm inneemt: lege regels tellen niet mee,
+// en een lange alinea telt voor elke 120 tekens als een regel.
+function telRegels(tekst) {
+  const tel = t => t.split('\n').reduce((n, regel) => n + Math.ceil(regel.trim().length / 120), 0);
+  const zonderTags = t => t.replace(/<img\b[^>]*>/gi, '[afbeelding]').replace(/<[^>]*>/g, '').replace(/&(nbsp|#160);/gi, ' ').replace(/&\w+;/g, '.');
+  const isHtml = /<(div|p|br|span|ul|ol|li|table|h[1-6]|b|strong|a|img)\b[^>]*>/i.test(tekst);
+  if (!isHtml) return tel(tekst);
+  // In HTML bepalen de tags waar een regel eindigt, niet de regeleinden in de bron.
+  const html = tel(zonderTags(tekst.replace(/\s+/g, ' ').replace(/<br\b[^>]*>|<\/(div|p|li|tr|h[1-6]|pre|blockquote)>/gi, '\n')));
+  // Markdown kan ook wat HTML bevatten; begint de tekst niet met een tag, neem dan de hoogste telling.
+  return /^\s*</.test(tekst) ? html : Math.max(html, tel(zonderTags(tekst)));
+}
+
+const GROEN = '#30a46c';
+const kleurBijRegels = n => n <= 3 ? '#e5484d' : n <= 10 ? '#f08c2e' : n <= 20 ? '#ecd01c' : GROEN;
+
 function naarItem(w, inst) {
   const f = w.fields, e = f[inst.effortVeld], pad = f['System.IterationPath'] || '';
   return {
     id: w.id, titel: f['System.Title'], type: f['System.WorkItemType'], status: f['System.State'],
     ouder: f['System.Parent'], project: f['System.TeamProject'], effort: e == null || e === '' || isNaN(e) ? null : Number(e),
-    gebied: f['System.AreaPath'], sprintPad: pad,
+    gebied: f['System.AreaPath'], sprintPad: pad, regels: telRegels(f[VELD_TEKST] || ''),
     sprint: pad.includes('\\') ? pad.slice(pad.lastIndexOf('\\') + 1) : '', // alleen het project: nog geen sprint
   };
 }
@@ -745,7 +791,12 @@ function start() {
 
       function opToets(e) {
         const stap = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-        if (!stap || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || dialoog.value.open) return;
+        if (e.ctrlKey || e.altKey || e.metaKey || dialoog.value.open || nieuwDialoog.value.open) return;
+        if (e.key === '+' && !e.target.closest('textarea, select, input, [contenteditable=true]')) {
+          e.preventDefault();
+          openNieuwBijKeuze();
+        }
+        if (!stap || e.shiftKey) return;
         // In een tekstveld verplaatsen de pijltjes de cursor. Het zoekveld heeft maar één regel, dus daar mag het wel.
         if (e.target.closest('textarea, select, [contenteditable=true], input:not(.zoekveld)')) return;
         e.preventDefault();
@@ -773,53 +824,76 @@ function start() {
         springNaar(volgende);
       }
 
-      // --- nieuw workitem ---
-      const nieuw = ref(null), nieuwTitel = ref(null), aangemaakt = new Set(), soorten = new Map();
+      // --- reviewed ok: per DevOps-url een lijst met id's in localStorage ---
+      const SLEUTEL_REVIEWED = SLEUTEL + '.reviewed';
+      const leesReviewed = () => { try { return JSON.parse(localStorage.getItem(SLEUTEL_REVIEWED)) || {}; } catch { return {}; } };
+      const reviewed = ref(new Set(leesReviewed()[basis()]));
+      const kleurVoor = item => reviewed.value.has(item.id) ? GROEN : kleurBijRegels(item.regels);
+
+      function wisselReviewed(id) {
+        // Eerst opnieuw lezen: een ander tabblad kan intussen ook iets hebben gemarkeerd.
+        const alles = leesReviewed(), ids = new Set(alles[basis()]);
+        if (reviewed.value.has(id)) ids.delete(id); else ids.add(id);
+        localStorage.setItem(SLEUTEL_REVIEWED, JSON.stringify({ ...alles, [basis()]: [...ids] }));
+        reviewed.value = ids;
+      }
+
+      // --- nieuw pbi ---
+      const nieuw = ref(null), nieuwTitel = ref(null), nieuwDialoog = ref(null), aangemaakt = new Set();
       let queryIds = [];
 
       async function openNieuw(epic) {
         if (nieuw.value && nieuw.value.bezig) return;
-        const n = nieuw.value = { epic, types: soorten.get(epic.project) || [], type: '', titel: '', bezig: false };
-        fout.value = '';
+        // Met Escape gesloten? Dan staat wat je had ingevuld er nog.
+        if (!nieuw.value || nieuw.value.epic.id !== epic.id)
+          nieuw.value = { epic, titel: '', tekst: '', effort: '', sprint: epic.sprintPad, sprints: [], bezig: false, fout: '' };
+        const n = nieuw.value;
+        nieuwDialoog.value.showModal();
         await nextTick();
-        const veld = [].concat(nieuwTitel.value)[0]; // een ref in een v-for is een lijst
-        if (veld) veld.focus();
-        try {
-          if (!n.types.length) {
-            // Welk type onder een epic of feature hoort, hangt af van het proces: PBI, User Story, Requirement of Issue.
-            const c = await vraagJson(inst.value, `${basis()}/${encodeURIComponent(epic.project)}/_apis/wit/workitemtypecategories/Microsoft.RequirementCategory?${API}`);
-            const namen = [c.defaultWorkItemType.name, ...c.workItemTypes.map(t => t.name), 'Feature'];
-            soorten.set(epic.project, [...new Set(namen)]);
-          }
-          if (nieuw.value && nieuw.value.epic.id === epic.id) {
-            nieuw.value.types = soorten.get(epic.project);
-            nieuw.value.type = nieuw.value.types[0];
-          }
-        } catch (e) {
-          fout.value = 'De typen workitems konden niet worden opgehaald. ' + e.message;
-        }
+        nieuwTitel.value.focus();
+        try { n.sprints = await eenKeer(`sprints ${epic.project}`, () => haalSprints(inst.value, epic.project)); }
+        catch (e) { n.fout = 'De sprints konden niet worden opgehaald. ' + e.message; }
+      }
+
+      function sluitNieuw() {
+        nieuwDialoog.value.close();
+        nieuw.value = null;
+      }
+
+      // De epic van het gekozen item, voor de toets +.
+      function openNieuwBijKeuze() {
+        const r = alleRijen.value.find(r => r.sleutel === gekozenId.value);
+        const epic = r && alleRijen.value.find(e => e.sleutel === (r.boven[0] ?? r.sleutel));
+        if (epic && epic.item && epic.item.type === 'Epic') openNieuw(epic.item);
+        else fout.value = 'Kies eerst een epic, of een item onder een epic. Daar komt het nieuwe pbi onder.';
       }
 
       async function maakNieuw() {
-        const n = nieuw.value;
-        if (n.bezig || !n.type || !n.titel.trim()) return;
+        const n = nieuw.value, effort = leesEffort(n.effort);
+        if (n.bezig || !n.titel.trim()) return;
+        if (effort === undefined) { n.fout = 'Effort is geen getal.'; return; }
         n.bezig = true;
-        fout.value = '';
+        n.fout = '';
+        const project = encodeURIComponent(n.epic.project);
         try {
+          // Hoe een pbi heet, hangt af van het proces: Product Backlog Item, User Story, Requirement of Issue.
+          const type = await eenKeer(`pbi ${project}`, async () =>
+            (await vraagJson(inst.value, `${basis()}/${project}/_apis/wit/workitemtypecategories/Microsoft.RequirementCategory?${API}`)).defaultWorkItemType.name);
           const veld = (naam, value) => ({ op: 'add', path: `/fields/${naam}`, value });
-          const w = await vraagJson(inst.value, `${basis()}/${encodeURIComponent(n.epic.project)}/_apis/wit/workitems/$${encodeURIComponent(n.type)}?${API}`, {
+          const w = await vraagJson(inst.value, `${basis()}/${project}/_apis/wit/workitems/$${encodeURIComponent(type)}?${API}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json-patch+json' },
             body: JSON.stringify([
               veld('System.Title', n.titel.trim()),
-              // Net als in DevOps zelf: hetzelfde gebied en dezelfde sprint als de epic.
-              veld('System.AreaPath', n.epic.gebied),
-              veld('System.IterationPath', n.epic.sprintPad),
+              veld('System.AreaPath', n.epic.gebied), // net als in DevOps zelf: het gebied van de epic
+              veld('System.IterationPath', n.sprint),
+              ...(effort === null ? [] : [veld(inst.value.effortVeld, effort)]),
+              ...(n.tekst.trim() ? [veld(VELD_TEKST, n.tekst), { op: 'add', path: `/multilineFieldsFormat/${VELD_TEKST}`, value: 'Markdown' }] : []),
               { op: 'add', path: '/relations/-', value: { rel: 'System.LinkTypes.Hierarchy-Reverse', url: `${basis()}/_apis/wit/workItems/${n.epic.id}` } },
             ]),
           });
           aangemaakt.add(w.id);
-          nieuw.value = null;
+          sluitNieuw();
           const item = { ...naarItem(w, inst.value), ouder: n.epic.id, buitenQuery: false };
           items.value = new Map(items.value).set(w.id, item);
           queryIds = [...queryIds, w.id];
@@ -827,7 +901,7 @@ function start() {
           springNaar(alleRijen.value.find(r => r.sleutel === w.id));
         } catch (e) {
           n.bezig = false;
-          fout.value = 'Het workitem is niet aangemaakt. ' + e.message;
+          n.fout = 'Het pbi is niet aangemaakt. ' + e.message;
         }
       }
 
@@ -874,10 +948,9 @@ function start() {
 
       const veldEffort = ref(''), veldSprint = ref(''), keuzes = ref({ metEffort: true, sprints: [] });
       const effortFout = computed(() => leesEffort(veldEffort.value) === undefined);
-      const sprintOpties = computed(() => {
-        const s = keuzes.value.sprints, nu = veldSprint.value;
-        return s.some(p => p.pad === nu) ? s : [{ pad: nu, naam: nu }, ...s];
-      });
+      // De ingevulde sprint staat altijd in de lijst, ook als de sprints nog niet zijn opgehaald.
+      const metHuidige = (sprints, nu) => sprints.some(p => p.pad === nu) ? sprints : [{ pad: nu, naam: nu }, ...sprints];
+      const sprintOpties = computed(() => metHuidige(keuzes.value.sprints, veldSprint.value));
 
       // Sprints per project en velden per type veranderen zelden: één keer ophalen, tot je op Vernieuwen klikt.
       const onthouden = new Map();
@@ -1132,6 +1205,7 @@ function start() {
           }
           schrijfInstellingen(ingevuld);
           inst.value = ingevuld;
+          reviewed.value = new Set(leesReviewed()[basis()]);
           boom.value = [];
           items.value = new Map();
           opgehaald.value = '';
@@ -1147,7 +1221,8 @@ function start() {
       onMounted(() => ingesteld.value ? laad() : openInstellingen());
 
       return {
-        sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, openNieuw, maakNieuw,
+        sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw, metHuidige,
+        reviewed, wisselReviewed, kleurVoor,
         keuzes, veldEffort, veldSprint, effortFout, sprintOpties, zet, isGroepType,
         ingesteld, bezig, fout, stand, rijen, dicht, laad, klap, kleur, link, getal,
         gekozenId, detail, concepten, gewijzigd, opslaanBezig, brontekst, voorbeeld, editor, bron, weergave, repro, reacties, vulReactie, toonVoorbeeld, bewerk, klikWeergave,
