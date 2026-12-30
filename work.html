@@ -224,6 +224,13 @@
   .blok:hover { outline: 2px solid var(--accent); }
 
   dialog { width: 720px; border: 1px solid var(--lijn); border-radius: 8px; background: var(--vlak); color: inherit; padding: 20px 24px; }
+  .wissel ul { list-style: none; margin: 0 -12px; padding: 0; max-height: 60vh; overflow: auto; }
+  .wissel li { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 4px; cursor: pointer; }
+  .wissel li[aria-selected=true] { background: var(--gekozen); box-shadow: inset 3px 0 var(--accent); }
+  .wissel .nr { flex: none; min-width: 72px; padding-left: 6px; border-left: 4px solid var(--kleur, #888); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .wissel .titel { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wissel .rechts { flex: none; color: var(--zacht); }
+  .wissel small { margin-top: 12px; }
   dialog::backdrop { background: rgb(0 0 0 / .4); }
   dialog h2 { color: var(--titel); margin: 0 0 12px; font-size: 18px; }
   dialog label { display: block; margin-top: 14px; font-weight: 600; }
@@ -439,6 +446,18 @@
         <button class="hoofd" :disabled="nieuw.bezig || !nieuw.titel.trim()">{{ nieuw.bezig ? 'Bezig…' : 'Save' }}</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog ref="wisselDialoog" class="wissel" aria-labelledby="wisselkop" @close="wissel = null" @click.self="wisselDialoog.close()">
+    <template v-if="wissel">
+      <h2 id="wisselkop">{{ wissel.toets === ',' ? 'Laatst geopend' : 'Epics' }}</h2>
+      <p v-if="!wissel.lijst.length">{{ wissel.toets === ',' ? 'Je hebt nog geen workitems uit deze query geopend.' : 'Er staan geen epics in de lijst.' }}</p>
+      <ul role="listbox" tabindex="0" autofocus aria-labelledby="wisselkop" :aria-activedescendant="'wissel' + wissel.nu">
+        <li v-for="(w, i) in wissel.lijst" :id="'wissel' + i" :key="w.id" role="option" :aria-selected="i === wissel.nu" @mousemove="wissel.nu = i" @click="kiesWissel(i)">
+          <span class="nr" :style="{ '--kleur': kleur(w.type) }" :title="w.type">{{ w.id }}</span><span class="titel">{{ w.titel }}</span><span class="rechts">{{ w.rechts }}</span></li>
+      </ul>
+      <small>Pijltjes om te kiezen, Enter om te openen, Esc om te sluiten.</small>
+    </template>
   </dialog>
 
   <dialog ref="dialoog" aria-labelledby="inst">
@@ -1194,7 +1213,55 @@ function start() {
         if (el) el.scrollIntoView({ block: 'nearest' });
       }
 
+      // --- snel wisselen: Ctrl+, voor de laatst geopende workitems, Ctrl+. voor de epics ---
+      const SLEUTEL_RECENT = SLEUTEL + '.recent';
+      const leesRecent = () => { try { return JSON.parse(localStorage.getItem(SLEUTEL_RECENT)) || {}; } catch { return {}; } };
+      const wissel = ref(null), wisselDialoog = ref(null); // wissel: { toets, lijst, nu }
+
+      function onthoudRecent(id) {
+        const alles = leesRecent(), ids = alles[basis()] || [];
+        if (ids[0] !== id) localStorage.setItem(SLEUTEL_RECENT, JSON.stringify({ ...alles, [basis()]: [id, ...ids.filter(i => i !== id)].slice(0, 50) }));
+      }
+
+      async function openWissel(toets) {
+        const regel = (r, rechts) => ({ id: r.item.id, type: r.item.type, titel: r.item.titel, rechts });
+        const lijst = toets === ','
+          ? (leesRecent()[basis()] || []).map(id => alleRijen.value.find(r => r.sleutel === id)).filter(Boolean).slice(0, 15).map(r => regel(r, r.item.sprint ? sprintTekst(r.item.sprintPad) : ''))
+          : alleRijen.value.filter(r => r.item?.type === 'Epic').map(r => regel(r, r.totaal ? getal(r.totaal) + ' effort' : ''));
+        // Het open item staat bij de laatst geopende bovenaan; dan is het vorige de logische keuze. Bij de epics: de huidige.
+        const open = gekozenId.value, epic = alleRijen.value.find(r => r.sleutel === open)?.boven[0] ?? open;
+        const nu = toets === ',' ? (lijst.length > 1 && lijst[0].id === open ? 1 : 0) : Math.max(0, lijst.findIndex(w => w.id === epic));
+        wissel.value = { toets, lijst, nu };
+        await nextTick();
+        if (!wisselDialoog.value.open) wisselDialoog.value.showModal();
+        toonWisselkeuze();
+      }
+
+      const toonWisselkeuze = () => nextTick(() => wisselDialoog.value.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
+
+      function kiesWissel(i) {
+        const w = wissel.value.lijst[i];
+        wisselDialoog.value.close();
+        if (w) naarWork(w.id);
+      }
+
       function opToets(e) {
+        if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === ',' || e.key === '.')) {
+          if (dialoog.value.open || nieuwDialoog.value.open) return;
+          e.preventDefault();
+          if (!e.repeat) openWissel(e.key);
+          return;
+        }
+        if (wissel.value) {
+          const { lijst, nu } = wissel.value, stap = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+          if (stap && lijst.length) {
+            wissel.value.nu = (nu + stap + lijst.length) % lijst.length;
+            toonWisselkeuze();
+          } else if (e.key === 'Enter') kiesWissel(nu);
+          else return;
+          e.preventDefault();
+          return;
+        }
         const stap = { ArrowDown: 1, ArrowUp: -1 }[e.key];
         if (tab.value !== 'Work' || e.ctrlKey || e.altKey || e.metaKey || dialoog.value.open || nieuwDialoog.value.open) return;
         if (e.key === '+' && !e.target.closest('textarea, select, input, [contenteditable=true]')) {
@@ -1391,7 +1458,7 @@ function start() {
         try {
           // Zonder ?fields=, want alleen dan zegt DevOps of het veld HTML of Markdown is.
           const antwoord = await vraagJson(inst.value, itemUrl(id));
-          if (nr === volgnummer) toon(antwoord);
+          if (nr === volgnummer) { toon(antwoord); onthoudRecent(id); }
         } catch (e) {
           if (nr === volgnummer) detail.value = { ...detail.value, laden: false, fout: e.message };
         }
@@ -1640,7 +1707,7 @@ function start() {
 
       return {
         kort, sprintTekst, sprintOptie,
-        tab, kiesTab, gantt, ganttGroepen, epicRuimte: computed(() => inst.value.epicRuimte), RUIMTES, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
+        tab, kiesTab, wissel, wisselDialoog, kiesWissel, gantt, ganttGroepen, epicRuimte: computed(() => inst.value.epicRuimte), RUIMTES, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
         standaardDruk: () => { const { druk, leeg } = STIJLEN[invoer.value.stijl]; invoer.value.druk = { grenzen: [...DRUKTE], kleuren: [...druk], leeg }; }, kwartaalTekst, GANTT_JAAR, legenda, naarWork,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw, metHuidige,
         reviewed, wisselReviewed, kleurVoor,
