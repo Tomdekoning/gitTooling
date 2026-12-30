@@ -42,7 +42,7 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
   #app { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
-  header { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--vlak); border-bottom: 1px solid var(--lijn); }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: var(--vlak); border-bottom: 1px solid var(--lijn); }
   header h1 { font-size: 16px; margin: 0; }
   header .stand { color: var(--zacht); margin-right: auto; }
   .tandwiel { padding: 5px 8px; display: flex; }
@@ -51,21 +51,24 @@
   main { display: flex; min-height: 0; }
   .lijst { width: 50%; min-width: 420px; max-width: 80%; overflow: auto; resize: horizontal; background: var(--vlak); border-right: 1px solid var(--lijn); }
   .rij { display: grid; grid-template-columns: minmax(0, 1fr) 80px 150px 120px; gap: 12px; align-items: center; min-height: 32px; padding: 3px 16px 3px 8px; border-bottom: 1px solid var(--lijn); cursor: pointer; }
-  .rij { scroll-margin: 34px 0 4px; }
+  .rij { scroll-margin: 90px 0 4px; }
   .rij:hover { background: var(--achter); }
   .rij.gekozen { background: var(--gekozen); }
-  .rij.kop { position: sticky; top: 0; z-index: 1; background: var(--achter); color: var(--zacht); font-size: 12px; cursor: default; }
+  .rij.kop { position: sticky; top: 54px; z-index: 1; background: var(--achter); color: var(--zacht); font-size: 12px; cursor: default; }
   .rij.kop button { border: 0; background: none; padding: 0; color: inherit; text-align: inherit; }
   .rij.kop button.getal { text-align: right; }
   .rij.kop button:hover, .rij.kop button.actief { color: var(--accent); }
   .rij.groep { cursor: default; }
-  .plus { flex: none; width: 22px; height: 22px; padding: 0; line-height: 1; font-size: 16px; color: var(--accent); }
+  .plus { flex: none; padding: 1px 10px; font-size: 13px; font-weight: 600; color: var(--accent); border-color: var(--accent); }
+  .plus:hover { background: #0b62b8; border-color: #0b62b8; color: #fff; }
   .nieuw { display: flex; gap: 8px; align-items: center; padding: 6px 16px 6px 54px; border-bottom: 1px solid var(--lijn); background: var(--gekozen); }
   .nieuw input { flex: 1; min-width: 0; }
   .nieuw input, .nieuw select, .zoek input { font: inherit; color: inherit; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 5px 8px; }
-  .zoek { display: flex; align-items: center; gap: 6px; }
-  .zoek input { width: 280px; }
-  .zoek span { color: var(--zacht); min-width: 90px; }
+  .zoek { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; height: 54px; padding: 0 16px; background: var(--vlak); border-bottom: 1px solid var(--lijn); }
+  .zoek .vak { flex: 1; position: relative; display: flex; }
+  .zoek svg { position: absolute; left: 10px; top: 9px; color: var(--zacht); pointer-events: none; }
+  .zoek input { width: 100%; padding: 7px 10px 7px 36px; border-color: var(--zacht); }
+  .zoek .treffer { color: var(--zacht); white-space: nowrap; }
   .rij.epic { font-weight: 600; }
   .rij.buiten .naam a { color: var(--zacht); }
   .naam { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -78,8 +81,10 @@
   .getal { text-align: right; font-variant-numeric: tabular-nums; }
   .leeg { padding: 40px; color: var(--zacht); text-align: center; }
 
-  .inhoud { flex: 1; min-width: 380px; display: flex; flex-direction: column; background: var(--vlak); }
-  .inhoud > .titelbalk { padding: 12px 20px; border-bottom: 1px solid var(--lijn); }
+  /* De kop en de tekst scrollen in hetzelfde vlak, zodat hun rechterkant altijd gelijk loopt. */
+  .inhoud { flex: 1; min-width: 380px; overflow: auto; background: var(--vlak); }
+  .vast { position: sticky; top: 0; z-index: 1; background: var(--vlak); }
+  .titelbalk { padding: 12px 20px; border-bottom: 1px solid var(--lijn); }
   .titelbalk h2 { margin: 0; font-size: 18px; }
   .balk { display: flex; align-items: center; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--lijn); }
   .balk label { color: var(--zacht); }
@@ -92,29 +97,49 @@
   .tekstkop { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
   .tekstkop h3 { margin: 0; font-size: 14px; }
   .balk .wijziging { color: var(--zacht); }
-  .tekstvlak { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; display: flex; flex-direction: column; }
-  /* Vaste, rustige maten. Lettergroottes en lettertypen die in de tekst zelf staan (vaak meegekomen met
-     plakken) tellen hier niet mee; bij het opslaan blijven ze wel bewaard. */
-  .opmaak { overflow-wrap: anywhere; contain: content; flex: none; max-width: 900px; font: 14px/1.6 "Segoe UI", system-ui, sans-serif; }
-  .opmaak * { font-size: inherit !important; font-family: inherit !important; line-height: inherit !important; }
-  .opmaak :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; margin: 16px 0 6px; line-height: 1.35 !important; }
+  .tekstvlak { padding: 16px 20px 32px; }
+  /* Eén opmaak voor alle tekst uit DevOps. Lettertypen, groottes en kleuren die in de tekst zelf staan
+     (vaak meegekomen met plakken) tellen hier niet mee; bij het opslaan blijven ze wel bewaard. */
+  .opmaak { overflow-wrap: anywhere; contain: content; font: 14px/1.6 "Segoe UI", system-ui, sans-serif; }
+  .opmaak * { font-size: inherit !important; font-family: inherit !important; line-height: inherit !important; color: inherit !important; background: none !important; }
+  .opmaak :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; margin: 18px 0 6px; line-height: 1.35 !important; }
   .opmaak h1 { font-size: 19px !important; }
   .opmaak h2 { font-size: 17px !important; }
   .opmaak h3 { font-size: 15px !important; }
+  .opmaak :is(h1, h2) { padding-bottom: 4px; border-bottom: 1px solid var(--lijn); }
   .opmaak :is(p, ul, ol, pre, table, blockquote) { margin: 0 0 10px; }
   .opmaak :is(ul, ol) { padding-left: 24px; }
   .opmaak :is(ul, ol) :is(ul, ol) { margin-bottom: 0; }
+  .opmaak li > p { margin: 0; }
+  .opmaak li.taak { list-style: none; margin-left: -20px; }
   .opmaak > :first-child { margin-top: 0; }
-  .opmaak blockquote { padding-left: 12px; border-left: 3px solid var(--lijn); color: var(--zacht); }
-  .opmaak :is(code, pre) { font-family: Consolas, monospace !important; font-size: 13px !important; background: var(--achter); border-radius: 3px; }
-  .opmaak :not(pre) > code { padding: 1px 4px; }
-  .opmaak[contenteditable] { min-height: 200px; flex: 1 0 auto; border: 1px solid var(--lijn); border-radius: 4px; padding: 10px 14px; }
-  .opmaak[contenteditable=true]:empty::before { content: "Nog geen Description. Klik om te typen."; color: var(--zacht); }
+  .opmaak > :last-child, .opmaak blockquote > :last-child { margin-bottom: 0; }
+  .opmaak a[href], .opmaak a[href] * { color: var(--accent) !important; }
+  .opmaak a[href] { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; cursor: pointer; }
+  .opmaak a[href]:hover { text-decoration-thickness: 2px; }
+  .opmaak .persoon { font-weight: 600; }
+  .opmaak blockquote { padding: 2px 0 2px 12px; border-left: 3px solid var(--accent); color: var(--zacht) !important; }
+  .opmaak hr { border: 0; border-top: 1px solid var(--lijn); margin: 14px 0; }
+  .opmaak :is(code, pre) { font-family: Consolas, monospace !important; font-size: 13px !important; background: var(--achter) !important; border: 1px solid var(--lijn); border-radius: 4px; }
+  .opmaak code { padding: 1px 5px; }
+  .opmaak pre { overflow: auto; padding: 8px 12px; }
+  .opmaak pre code { padding: 0; border: 0; }
   .opmaak img { max-width: 100%; height: auto; }
   .opmaak table { border-collapse: collapse; }
-  .opmaak td, .opmaak th { border: 1px solid var(--lijn); padding: 4px 8px; }
-  .opmaak pre { overflow: auto; padding: 8px 10px; }
-  textarea { flex: 1; min-height: 200px; width: 100%; max-width: 900px; resize: none; font: 13px/1.5 Consolas, monospace; color: inherit; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 10px 14px; }
+  .opmaak :is(td, th) { border: 1px solid var(--lijn); padding: 4px 10px; text-align: left; }
+  .opmaak th { background: var(--achter) !important; font-weight: 600; }
+  .weergave { cursor: text; min-height: 60px; }
+  .weergave:empty::before, .opmaak[contenteditable]:empty::before { content: "Nog geen Description. Klik om te typen."; color: var(--zacht); }
+  .opmaak[contenteditable], textarea { display: block; width: 100%; min-height: 240px; border: 1px solid var(--accent); border-radius: 4px; padding: 10px 14px; }
+  textarea { field-sizing: content; resize: vertical; font: 13px/1.6 Consolas, monospace; color: inherit; background: var(--vlak); }
+  .reacties { margin-top: 24px; border-top: 1px solid var(--lijn); padding-top: 12px; }
+  .reacties h3 { font-size: 14px; margin: 0 0 4px; }
+  .reactie { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; padding: 3px 0; border-top: 1px solid var(--lijn); }
+  .reacties h3 + .reactie { border-top: 0; }
+  .reactie .wie { font-size: 12px; line-height: 19px; color: var(--zacht); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reactie .wie b { color: var(--tekst); font-weight: 600; margin-right: 6px; }
+  .reactie .opmaak { font-size: 13px; line-height: 1.45; }
+  .reactie .opmaak :is(p, ul, ol, pre, table, blockquote):not(:last-child) { margin-bottom: 4px; }
   .extra { margin-top: 20px; }
   .extra h3 { font-size: 14px; margin: 0 0 8px; }
 
@@ -137,12 +162,6 @@
   <header>
     <h1>Work</h1>
     <span class="stand" role="status">{{ stand }}</span>
-    <form class="zoek" role="search" @submit.prevent="zoekVolgende">
-      <span role="status">{{ zoekStand }}</span>
-      <input v-model="zoek" @input="zoekStand = ''" class="zoekveld" type="search" placeholder="Zoek op titel" aria-label="Zoek op titel" title="Enter springt naar de volgende treffer">
-      <button :disabled="!zoek.trim() || !rijen.length">Zoek</button>
-    </form>
-    <button @click="klapAlles" :disabled="!rijen.length">{{ allesDicht ? 'Expand all' : 'Collapse all' }}</button>
     <button @click="laad" :disabled="bezig || !ingesteld" title="Haal de query opnieuw op uit DevOps">{{ bezig ? 'Bezig…' : 'Vernieuwen' }}</button>
     <button class="tandwiel" @click="openInstellingen" title="Instellingen" aria-label="Instellingen">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -153,6 +172,15 @@
 
   <main>
     <section class="lijst" aria-label="Workitems">
+      <form class="zoek" role="search" @submit.prevent="zoekVolgende">
+        <div class="vak">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+          <input v-model="zoek" @input="zoekStand = ''" class="zoekveld" type="search" placeholder="Zoek een workitem op titel, Enter voor de volgende treffer" aria-label="Zoek een workitem op titel">
+        </div>
+        <span class="treffer" role="status">{{ zoekStand }}</span>
+        <button :disabled="!zoek.trim() || !rijen.length">Zoek</button>
+        <button type="button" @click="klapAlles" :disabled="!rijen.length">{{ allesDicht ? 'Expand all' : 'Collapse all' }}</button>
+      </form>
       <div v-if="!ingesteld" class="leeg">Nog niets ingesteld. Klik rechtsboven op het tandwiel en plak de url van je query.</div>
       <div v-else-if="!rijen.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : fout ? '' : 'De query geeft geen workitems.' }}</div>
       <template v-else>
@@ -172,7 +200,7 @@
               <span class="soort" :style="{ '--kleur': kleur(r.item.type) }">{{ r.item.type }} {{ r.item.id }}</span>
               <a :href="link(r.item)" target="_blank" rel="noopener noreferrer" :title="r.item.titel + (r.item.buitenQuery ? ' (niet in de query)' : '')">{{ r.item.titel }}</a>
               <span v-if="concepten.has(r.item.id)" class="stip" title="Niet-opgeslagen wijziging"></span>
-              <button v-if="r.item.type === 'Epic'" class="plus" @click.stop="openNieuw(r.item)" title="Nieuw workitem onder deze epic" aria-label="Nieuw workitem onder deze epic">+</button>
+              <button v-if="r.item.type === 'Epic'" class="plus" @click.stop="openNieuw(r.item)" title="Nieuw workitem onder deze epic" aria-label="Nieuw workitem onder deze epic">+ pbi</button>
             </template>
             <span v-else class="titel">{{ r.titel }}</span>
           </div>
@@ -193,13 +221,13 @@
     <section class="inhoud" aria-label="Description">
       <div v-if="!detail" class="leeg">Kies links een workitem om de Description te zien.</div>
       <template v-else>
+        <div class="vast">
         <div class="titelbalk">
           <span class="soort" :style="{ '--kleur': kleur(detail.type) }">{{ detail.type }} {{ detail.id }}</span>
           <h2>{{ detail.titel }}</h2>
         </div>
         <div v-if="detail.fout" class="melding" role="alert">{{ detail.fout }}</div>
-        <div v-if="detail.laden" class="leeg">Workitem ophalen…</div>
-        <template v-else-if="detail.geladen">
+        <template v-if="detail.geladen">
           <div v-if="detail.conflict" class="melding" role="alert">
             Iemand anders heeft dit intussen gewijzigd: {{ detail.conflict }}. Er is niets opgeslagen.
             <button @click="annuleer">Nieuwste versie laden, mijn wijziging weggooien</button>
@@ -218,18 +246,30 @@
             <button @click="annuleer" :disabled="!gewijzigd || opslaanBezig">Cancel</button>
             <button class="hoofd" @click="slaOp(false)" :disabled="!gewijzigd || opslaanBezig || effortFout">Save</button>
           </div>
+        </template>
+        </div>
+        <div v-if="detail.laden" class="leeg">Workitem ophalen…</div>
+        <template v-if="detail.geladen">
           <div class="tekstvlak">
             <div class="tekstkop">
               <h3>Description</h3>
-              <button v-if="detail.vorm === 'markdown'" @click="wisselVoorbeeld">{{ voorbeeld ? 'Bewerken' : 'Voorbeeld' }}</button>
+              <button @click="voorbeeld ? bewerk() : toonVoorbeeld()" :disabled="opslaanBezig">{{ voorbeeld ? 'Bewerken' : 'Voorbeeld' }}</button>
             </div>
-            <div v-if="detail.vorm === 'html'" ref="editor" class="opmaak" :contenteditable="!opslaanBezig" role="textbox" aria-multiline="true" aria-label="Description"
+            <div v-if="voorbeeld" ref="weergave" class="opmaak weergave" title="Klik op de tekst om die te bewerken" @click="klikWeergave"></div>
+            <div v-else-if="detail.vorm === 'html'" ref="editor" class="opmaak" :contenteditable="!opslaanBezig" role="textbox" aria-multiline="true" aria-label="Description"
                  title="Ctrl+klik opent een link" @input="opInvoer" @paste="weerAfbeelding" @drop="weerAfbeelding" @click="openLink"></div>
-            <div v-else-if="voorbeeld" ref="weergave" class="opmaak" @click="openLink"></div>
-            <textarea v-else v-model="brontekst" :readonly="opslaanBezig" aria-label="Description" @input="opInvoer"></textarea>
+            <textarea v-else ref="bron" v-model="brontekst" :readonly="opslaanBezig" aria-label="Description" @input="opInvoer"></textarea>
             <div v-show="detail.repro" class="extra">
               <h3>Repro Steps (alleen lezen)</h3>
               <div ref="repro" class="opmaak" @click="openLink"></div>
+            </div>
+            <div v-if="reacties.fout || reacties.lijst.length" class="reacties">
+              <h3>Comments ({{ reacties.lijst.length }})</h3>
+              <div v-if="reacties.fout" class="melding">{{ reacties.fout }}</div>
+              <div v-for="c in reacties.lijst" :key="c.id" class="reactie">
+                <div class="wie" :title="c.wie + ', ' + c.wanneer"><b>{{ c.wie }}</b>{{ c.wanneer }}</div>
+                <div class="opmaak" :ref="el => vulReactie(el, c)" @click="openLink"></div>
+              </div>
             </div>
           </div>
         </template>
@@ -514,6 +554,51 @@ function naarFragment(html, basis) {
   return f;
 }
 
+// Alleen voor het tonen, niet voor de editor: maakt van losse url's en #123 een link, zoals DevOps dat doet.
+function maakLeesbaar(f, basis) {
+  for (const a of f.querySelectorAll('a[data-vss-mention]')) {
+    if (/^(#|$)/.test(a.getAttribute('href') || '')) { // een persoon, geen echte link
+      const p = stil.createElement('span');
+      p.className = 'persoon';
+      p.textContent = a.textContent;
+      a.replaceWith(p);
+    }
+  }
+  const loper = document.createTreeWalker(f, NodeFilter.SHOW_TEXT), teksten = [];
+  while (loper.nextNode()) if (!loper.currentNode.parentElement?.closest('a, code, pre')) teksten.push(loper.currentNode);
+  for (const t of teksten) {
+    const delen = t.data.split(/(https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]]|(?<![\w&#\/])#\d+\b)/);
+    if (delen.length === 1) continue;
+    t.replaceWith(...delen.map((d, i) => {
+      if (i % 2 === 0) return d;
+      const a = stil.createElement('a');
+      a.href = d[0] === '#' ? `${basis}/_workitems/edit/${d.slice(1)}` : d;
+      a.textContent = d;
+      return a;
+    }));
+  }
+  for (const li of f.querySelectorAll('li')) if (/^\s*[☐☑]/.test(li.textContent)) li.classList.add('taak');
+  return f;
+}
+
+async function haalReacties(inst, project, id) {
+  const uit = [];
+  let vervolg = '';
+  do {
+    const a = await vraagJson(inst, `${inst.devopsUrl}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}/comments?$top=200&order=desc&$expand=renderedText${vervolg}&api-version=7.1-preview.4`);
+    uit.push(...a.comments);
+    vervolg = a.continuationToken && a.comments.length ? '&continuationToken=' + encodeURIComponent(a.continuationToken) : '';
+  } while (vervolg);
+  return uit.filter(c => !c.isDeleted).map(c => ({
+    id: c.id, wie: c.createdBy?.displayName || 'Onbekend',
+    wanneer: new Date(c.createdDate).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' }),
+    // DevOps geeft Markdown ook als HTML mee; zonder dat maken we die zelf.
+    html: c.renderedText || (c.format === 'markdown' ? markdown(c.text || '') : c.text || ''),
+  }));
+}
+
+const markdown = t => marked.parse(t, { gfm: true, breaks: true });
+
 function isBijlage(src, basis) {
   try {
     const u = new URL(src);
@@ -782,7 +867,7 @@ function start() {
       // Wie van item wisselt of vernieuwt, houdt zijn wijziging.
       const gekozenId = ref(null), detail = ref(null), concepten = reactive(new Map()), opslaanId = ref(null);
       const brontekst = ref(''), voorbeeld = ref(true);
-      const editor = ref(null), weergave = ref(null), repro = ref(null);
+      const editor = ref(null), bron = ref(null), weergave = ref(null), repro = ref(null);
       const gewijzigd = computed(() => !!detail.value && concepten.has(detail.value.id));
       const opslaanBezig = computed(() => !!detail.value && opslaanId.value === detail.value.id);
       let volgnummer = 0, beginstand = '';
@@ -840,7 +925,9 @@ function start() {
           project: f['System.TeamProject'], bron: bronVan(werkitem), repro: f[VELD_REPRO] || '', vorm, geladen: true, opgeslagen,
           reproMarkdown: ((werkitem.multilineFieldsFormat || {})[VELD_REPRO] || '').toLowerCase() === 'markdown',
         };
+        if (opgeslagen) voorbeeld.value = true;
         laadKeuzes(detail.value);
+        laadReacties(detail.value, f['System.CommentCount']);
         return teken();
       }
 
@@ -849,10 +936,9 @@ function start() {
         return { tekst: werkitem.fields[VELD_TEKST] || '', effort, sprint: sprintPad };
       }
 
-      const markdown = t => marked.parse(t, { gfm: true, breaks: true });
-
-      function vul(el, html) {
-        el.replaceChildren(naarFragment(html, basis()));
+      function vul(el, html, bewerkbaar = false) {
+        const f = naarFragment(html, basis());
+        el.replaceChildren(bewerkbaar ? f : maakLeesbaar(f, basis()));
         laadBijlagen(el, inst.value);
       }
 
@@ -864,15 +950,13 @@ function start() {
         veldSprint.value = nieuw.sprint ?? d.bron.sprint;
         await nextTick();
         if (detail.value !== d) return;
-        if (d.vorm === 'html' && editor.value) {
+        if (d.vorm === 'html') {
           const los = stil.createElement('div');
           los.append(naarFragment(d.bron.tekst, basis()));
           beginstand = naarHtml(los);
-          vul(editor.value, tekst);
-        } else {
-          beginstand = d.bron.tekst;
-          if (weergave.value) d.vorm === 'markdown' ? vul(weergave.value, markdown(tekst)) : (weergave.value.textContent = tekst);
-        }
+          if (editor.value) vul(editor.value, tekst, true);
+        } else beginstand = d.bron.tekst;
+        if (weergave.value) vul(weergave.value, d.vorm === 'html' ? tekst : markdown(tekst));
         if (repro.value) vul(repro.value, d.reproMarkdown ? markdown(d.repro) : d.repro);
       }
 
@@ -891,11 +975,40 @@ function start() {
         else { concepten.delete(d.id); d.conflict = ''; }
       }
 
-      function wisselVoorbeeld() { voorbeeld.value = !voorbeeld.value; teken(); }
+      function toonVoorbeeld() { voorbeeld.value = true; return teken(); }
+
+      async function bewerk() {
+        voorbeeld.value = false;
+        await teken();
+        const el = editor.value || bron.value;
+        if (el) el.focus({ preventScroll: true });
+      }
+
+      // Klikken op de tekst begint met bewerken, behalve op een link of als je tekst selecteert.
+      function klikWeergave(e) {
+        if (e.target.closest('a[href]')) openLink(e);
+        else if (!opslaanBezig.value && window.getSelection().isCollapsed) bewerk();
+      }
+
+      const reacties = ref({ id: null, lijst: [], fout: '' }), gevuld = new WeakMap();
+      async function laadReacties(d, aantal) {
+        if (reacties.value.id !== d.id) reacties.value = { id: d.id, lijst: [], fout: '' };
+        if (aantal === 0) { reacties.value = { id: d.id, lijst: [], fout: '' }; return; }
+        let nieuwe;
+        try { nieuwe = { id: d.id, lijst: await haalReacties(inst.value, d.project, d.id), fout: '' }; }
+        catch (e) { nieuwe = { id: d.id, lijst: [], fout: 'De comments konden niet worden opgehaald. ' + e.message }; }
+        if (reacties.value.id === d.id) reacties.value = nieuwe;
+      }
+      function vulReactie(el, c) { // Vue roept dit bij elke wijziging aan; vul alleen als de comment nieuw is
+        if (!el || gevuld.get(el) === c) return;
+        gevuld.set(el, c);
+        vul(el, c.html);
+      }
 
       function annuleer() {
         const { id, conflict } = detail.value;
         concepten.delete(id);
+        voorbeeld.value = true;
         if (conflict) return kies(id);
         detail.value = { ...detail.value, fout: '' };
         teken();
@@ -1037,8 +1150,8 @@ function start() {
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, openNieuw, maakNieuw,
         keuzes, veldEffort, veldSprint, effortFout, sprintOpties, zet, isGroepType,
         ingesteld, bezig, fout, stand, rijen, dicht, laad, klap, kleur, link, getal,
-        gekozenId, detail, concepten, gewijzigd, opslaanBezig, brontekst, voorbeeld, editor, weergave, repro,
-        kies, opInvoer, wisselVoorbeeld, annuleer, slaOp, weerAfbeelding, openLink,
+        gekozenId, detail, concepten, gewijzigd, opslaanBezig, brontekst, voorbeeld, editor, bron, weergave, repro, reacties, vulReactie, toonVoorbeeld, bewerk, klikWeergave,
+        kies, opInvoer, annuleer, slaOp, weerAfbeelding, openLink,
         sessie: !!SESSIE, snelkoppeling, gekopieerd, kopieerCode,
         dialoog, invoer, invoerFout, tokenLink, openInstellingen, vulDevopsUrl, bewaarInstellingen,
       };
