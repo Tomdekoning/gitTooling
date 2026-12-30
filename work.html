@@ -50,11 +50,22 @@
 
   main { display: flex; min-height: 0; }
   .lijst { width: 50%; min-width: 420px; max-width: 80%; overflow: auto; resize: horizontal; background: var(--vlak); border-right: 1px solid var(--lijn); }
-  .rij { display: grid; grid-template-columns: minmax(0, 1fr) 130px 80px; gap: 12px; align-items: center; min-height: 32px; padding: 3px 16px 3px 8px; border-bottom: 1px solid var(--lijn); cursor: pointer; }
+  .rij { display: grid; grid-template-columns: minmax(0, 1fr) 80px 150px 120px; gap: 12px; align-items: center; min-height: 32px; padding: 3px 16px 3px 8px; border-bottom: 1px solid var(--lijn); cursor: pointer; }
+  .rij { scroll-margin: 34px 0 4px; }
   .rij:hover { background: var(--achter); }
   .rij.gekozen { background: var(--gekozen); }
   .rij.kop { position: sticky; top: 0; z-index: 1; background: var(--achter); color: var(--zacht); font-size: 12px; cursor: default; }
+  .rij.kop button { border: 0; background: none; padding: 0; color: inherit; text-align: inherit; }
+  .rij.kop button.getal { text-align: right; }
+  .rij.kop button:hover, .rij.kop button.actief { color: var(--accent); }
   .rij.groep { cursor: default; }
+  .plus { flex: none; width: 22px; height: 22px; padding: 0; line-height: 1; font-size: 16px; color: var(--accent); }
+  .nieuw { display: flex; gap: 8px; align-items: center; padding: 6px 16px 6px 54px; border-bottom: 1px solid var(--lijn); background: var(--gekozen); }
+  .nieuw input { flex: 1; min-width: 0; }
+  .nieuw input, .nieuw select, .zoek input { font: inherit; color: inherit; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 5px 8px; }
+  .zoek { display: flex; align-items: center; gap: 6px; }
+  .zoek input { width: 280px; }
+  .zoek span { color: var(--zacht); min-width: 90px; }
   .rij.epic { font-weight: 600; }
   .rij.buiten .naam a { color: var(--zacht); }
   .naam { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -74,14 +85,28 @@
   .balk h3 { margin: 0 auto 0 0; font-size: 14px; }
   .balk .wijziging { color: var(--zacht); }
   .tekstvlak { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; display: flex; flex-direction: column; }
-  .opmaak { overflow-wrap: anywhere; contain: content; flex: none; }
+  /* Vaste, rustige maten. Lettergroottes en lettertypen die in de tekst zelf staan (vaak meegekomen met
+     plakken) tellen hier niet mee; bij het opslaan blijven ze wel bewaard. */
+  .opmaak { overflow-wrap: anywhere; contain: content; flex: none; max-width: 900px; font: 14px/1.6 "Segoe UI", system-ui, sans-serif; }
+  .opmaak * { font-size: inherit !important; font-family: inherit !important; line-height: inherit !important; }
+  .opmaak :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; margin: 16px 0 6px; line-height: 1.35 !important; }
+  .opmaak h1 { font-size: 19px !important; }
+  .opmaak h2 { font-size: 17px !important; }
+  .opmaak h3 { font-size: 15px !important; }
+  .opmaak :is(p, ul, ol, pre, table, blockquote) { margin: 0 0 10px; }
+  .opmaak :is(ul, ol) { padding-left: 24px; }
+  .opmaak :is(ul, ol) :is(ul, ol) { margin-bottom: 0; }
+  .opmaak > :first-child { margin-top: 0; }
+  .opmaak blockquote { padding-left: 12px; border-left: 3px solid var(--lijn); color: var(--zacht); }
+  .opmaak :is(code, pre) { font-family: Consolas, monospace !important; font-size: 13px !important; background: var(--achter); border-radius: 3px; }
+  .opmaak :not(pre) > code { padding: 1px 4px; }
   .opmaak[contenteditable] { min-height: 200px; flex: 1 0 auto; border: 1px solid var(--lijn); border-radius: 4px; padding: 10px 14px; }
   .opmaak[contenteditable=true]:empty::before { content: "Nog geen Description. Klik om te typen."; color: var(--zacht); }
   .opmaak img { max-width: 100%; height: auto; }
   .opmaak table { border-collapse: collapse; }
   .opmaak td, .opmaak th { border: 1px solid var(--lijn); padding: 4px 8px; }
-  .opmaak pre { overflow: auto; background: var(--achter); padding: 8px; }
-  textarea { flex: 1; min-height: 200px; width: 100%; resize: none; font: 13px/1.5 Consolas, monospace; color: inherit; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 10px 14px; }
+  .opmaak pre { overflow: auto; padding: 8px 10px; }
+  textarea { flex: 1; min-height: 200px; width: 100%; max-width: 900px; resize: none; font: 13px/1.5 Consolas, monospace; color: inherit; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 10px 14px; }
   .extra { margin-top: 20px; }
   .extra h3 { font-size: 14px; margin: 0 0 8px; }
 
@@ -104,6 +129,12 @@
   <header>
     <h1>Work</h1>
     <span class="stand" role="status">{{ stand }}</span>
+    <form class="zoek" role="search" @submit.prevent="zoekVolgende">
+      <span role="status">{{ zoekStand }}</span>
+      <input v-model="zoek" @input="zoekStand = ''" class="zoekveld" type="search" placeholder="Zoek op titel" aria-label="Zoek op titel" title="Enter springt naar de volgende treffer">
+      <button :disabled="!zoek.trim() || !rijen.length">Zoek</button>
+    </form>
+    <button @click="klapAlles" :disabled="!rijen.length">{{ allesDicht ? 'Expand all' : 'Collapse all' }}</button>
     <button @click="laad" :disabled="bezig || !ingesteld" title="Haal de query opnieuw op uit DevOps">{{ bezig ? 'Bezig…' : 'Vernieuwen' }}</button>
     <button class="tandwiel" @click="openInstellingen" title="Instellingen" aria-label="Instellingen">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -117,8 +148,12 @@
       <div v-if="!ingesteld" class="leeg">Nog niets ingesteld. Klik rechtsboven op het tandwiel en plak de url van je query.</div>
       <div v-else-if="!rijen.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : fout ? '' : 'De query geeft geen workitems.' }}</div>
       <template v-else>
-        <div class="rij kop"><span>Titel</span><span>State</span><span class="getal">Effort</span></div>
-        <div v-for="r in rijen" :key="r.sleutel" class="rij"
+        <div class="rij kop"><span>Titel</span>
+          <button v-for="k in ['effort', 'sprint']" :key="k" :class="{ getal: k === 'effort', actief: sortering.op === k }" @click="sorteer(k)"
+                  title="Sorteren; nog een keer draait de volgorde om, de derde keer is het weer de volgorde van de query">{{ k === 'effort' ? 'Effort' : 'Sprint' }}{{ sortering.op !== k ? '' : sortering.aflopend ? ' ↓' : ' ↑' }}</button>
+          <span>State</span></div>
+        <template v-for="r in rijen" :key="r.sleutel">
+        <div class="rij" :data-sleutel="r.sleutel"
              :class="{ gekozen: r.item && r.item.id === gekozenId, groep: !r.item, epic: r.diepte === 0, buiten: r.item && r.item.buitenQuery }"
              :tabindex="r.item ? 0 : null"
              @click="r.item && kies(r.item.id)" @keydown.enter.self="r.item && kies(r.item.id)">
@@ -127,14 +162,23 @@
                     :aria-expanded="!dicht.has(r.sleutel)" :aria-label="dicht.has(r.sleutel) ? 'Uitklappen' : 'Inklappen'">{{ dicht.has(r.sleutel) ? '▸' : '▾' }}</button>
             <template v-if="r.item">
               <span class="soort" :style="{ '--kleur': kleur(r.item.type) }">{{ r.item.type }} {{ r.item.id }}</span>
-              <a :href="link(r.item)" target="_blank" rel="noopener noreferrer" :title="r.item.titel + (r.item.buitenQuery ? ' (niet in de query, wel een bovenliggend item)' : '')">{{ r.item.titel }}</a>
+              <a :href="link(r.item)" target="_blank" rel="noopener noreferrer" :title="r.item.titel + (r.item.buitenQuery ? ' (niet in de query)' : '')">{{ r.item.titel }}</a>
               <span v-if="concepten.has(r.item.id)" class="stip" title="Niet-opgeslagen wijziging"></span>
+              <button v-if="r.item.type === 'Epic'" class="plus" @click.stop="openNieuw(r.item)" title="Nieuw workitem onder deze epic" aria-label="Nieuw workitem onder deze epic">+</button>
             </template>
             <span v-else class="titel">{{ r.titel }}</span>
           </div>
-          <span class="status">{{ r.item ? r.item.status : '' }}</span>
           <span class="getal" :title="r.isGroep ? 'Som van de workitems hieronder' : ''">{{ getal(r.isGroep ? r.totaal : r.item.effort) }}</span>
+          <span class="status" :title="r.item ? r.item.sprintPad : ''">{{ r.item ? r.item.sprint : '' }}</span>
+          <span class="status">{{ r.item ? r.item.status : '' }}</span>
         </div>
+        <form v-if="nieuw && nieuw.epic.id === r.sleutel" class="nieuw" @submit.prevent="maakNieuw" @keydown.esc="nieuw = null">
+          <select v-model="nieuw.type" aria-label="Type" :disabled="nieuw.bezig"><option v-for="t in nieuw.types" :key="t">{{ t }}</option></select>
+          <input v-model="nieuw.titel" ref="nieuwTitel" placeholder="Titel van het nieuwe workitem, Enter maakt het aan" aria-label="Titel" maxlength="255" :readonly="nieuw.bezig">
+          <button class="hoofd" :disabled="nieuw.bezig || !nieuw.type || !nieuw.titel.trim()">{{ nieuw.bezig ? 'Bezig…' : 'Save' }}</button>
+          <button type="button" @click="nieuw = null" :disabled="nieuw.bezig">Cancel</button>
+        </form>
+        </template>
       </template>
     </section>
 
@@ -301,7 +345,7 @@ async function vraag(inst, url, opties = {}) {
     throw new ApiFout('DevOps is niet bereikbaar. Controleer de url en je netwerk of VPN. Bij een eigen server kan het ook zijn dat die geen aanroepen vanuit een browser toestaat (CORS).');
   }
   if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 203) {
-    if (SESSIE) throw new ApiFout(opties.method === 'PATCH'
+    if (SESSIE) throw new ApiFout(opties.method === 'POST' ? 'DevOps weigert dit via je aanmelding. Ben je nog aangemeld?' : opties.method === 'PATCH'
       ? 'DevOps weigert deze wijziging via je aanmelding. Kopieer je tekst en sla die op in DevOps zelf, of gebruik work.html met een token.'
       : 'Je bent niet meer aangemeld bij DevOps. Meld je daar aan en klik op Vernieuwen.', 401);
     throw new ApiFout('DevOps accepteert het token niet. Is het verlopen, of van een andere organisatie? Vul een nieuw token in bij de instellingen.', 401);
@@ -318,7 +362,7 @@ async function vraag(inst, url, opties = {}) {
 const vraagJson = async (...a) => (await vraag(...a)).json();
 
 async function haalItems(inst, basis, ids) {
-  const velden = ['System.Id', 'System.Title', 'System.WorkItemType', 'System.State', 'System.Parent', 'System.TeamProject', inst.effortVeld];
+  const velden = ['System.Id', 'System.Title', 'System.WorkItemType', 'System.State', 'System.Parent', 'System.TeamProject', 'System.IterationPath', 'System.AreaPath', inst.effortVeld];
   const blokken = [];
   for (let i = 0; i < ids.length; i += 200) blokken.push(ids.slice(i, i + 200)); // 200 is het maximum per aanroep
   const uit = [];
@@ -327,29 +371,35 @@ async function haalItems(inst, basis, ids) {
       `${basis}/_apis/wit/workitems?ids=${blok}&fields=${encodeURIComponent(velden)}&errorPolicy=omit&${API}`)));
     for (const a of antwoorden) uit.push(...a.value.filter(Boolean));
   }
-  return uit.map(w => {
-    const f = w.fields, e = f[inst.effortVeld];
-    return {
-      id: w.id, titel: f['System.Title'], type: f['System.WorkItemType'], status: f['System.State'],
-      ouder: f['System.Parent'], project: f['System.TeamProject'], effort: e == null || e === '' || isNaN(e) ? null : Number(e),
-    };
-  });
+  return uit.map(w => naarItem(w, inst));
+}
+
+function naarItem(w, inst) {
+  const f = w.fields, e = f[inst.effortVeld], pad = f['System.IterationPath'] || '';
+  return {
+    id: w.id, titel: f['System.Title'], type: f['System.WorkItemType'], status: f['System.State'],
+    ouder: f['System.Parent'], project: f['System.TeamProject'], effort: e == null || e === '' || isNaN(e) ? null : Number(e),
+    gebied: f['System.AreaPath'], sprintPad: pad,
+    sprint: pad.includes('\\') ? pad.slice(pad.lastIndexOf('\\') + 1) : '', // alleen het project: nog geen sprint
+  };
 }
 
 // Voert de query uit en haalt ook de bovenliggende items op, tot en met de epic,
 // zodat de boom klopt als de query alleen losse workitems geeft.
-async function haalQuery(inst) {
+async function haalQuery(inst, extra) {
   const q = ontleedQueryUrl(inst.queryUrl, inst.devopsUrl);
   const antwoord = await vraagJson(inst, `${q.basis}${q.project && '/' + q.project}/_apis/wit/wiql/${q.id}?${API}`);
   const ids = [...new Set(antwoord.workItems
     ? antwoord.workItems.map(w => w.id)
     : (antwoord.workItemRelations || []).flatMap(r => [r.source, r.target]).filter(Boolean).map(w => w.id))];
+  const uitQuery = new Set(ids);
+  ids.push(...[...extra].filter(id => !uitQuery.has(id))); // hier aangemaakt; blijft zichtbaar, ook buiten de query
 
   const items = new Map(), gevraagd = new Set(ids);
   let nodig = ids;
   while (nodig.length) {
     const nieuw = await haalItems(inst, q.basis, nodig);
-    for (const w of nieuw) items.set(w.id, { ...w, buitenQuery: nodig !== ids });
+    for (const w of nieuw) items.set(w.id, { ...w, buitenQuery: !uitQuery.has(w.id) });
     nodig = [...new Set(nieuw.filter(w => w.type !== 'Epic' && w.ouder && !gevraagd.has(w.ouder)).map(w => w.ouder))];
     nodig.forEach(id => gevraagd.add(id));
   }
@@ -361,7 +411,6 @@ const isGroepType = type => type === 'Epic' || type === 'Feature';
 
 function maakBoom(ids, items) {
   const knopen = new Map(), epics = [], losseFeatures = [], losseItems = [];
-  const groep = (sleutel, titel, kinderen) => ({ sleutel, titel, item: null, isGroep: true, kinderen });
 
   function plaats(id) {
     if (knopen.has(id)) return knopen.get(id);
@@ -375,18 +424,32 @@ function maakBoom(ids, items) {
   }
   ids.filter(id => items.has(id)).forEach(plaats);
 
-  for (const e of epics) {
-    const los = e.kinderen.filter(k => k.item.type !== 'Feature');
-    if (los.length) e.kinderen = [...e.kinderen.filter(k => k.item.type === 'Feature'), groep(`${e.sleutel}-los`, 'Zonder feature', los)];
-  }
-  if (losseItems.length) losseFeatures.push(groep('los', 'Zonder feature', losseItems));
-  if (losseFeatures.length) epics.push(groep('geen-epic', 'Zonder epic', losseFeatures));
+  // Items zonder feature staan na de features, direct onder hun epic.
+  for (const e of epics) e.kinderen.sort((a, b) => (b.item.type === 'Feature') - (a.item.type === 'Feature'));
+  const los = [...losseFeatures, ...losseItems];
+  if (los.length) epics.push({ sleutel: 'geen-epic', titel: 'Zonder epic', item: null, isGroep: true, kinderen: los });
 
   // Het totaal van een epic of feature is de som van de workitems eronder.
   // Effort die op een epic of feature zelf is ingevuld, telt niet mee: anders tel je dubbel.
   const tel = k => k.totaal = k.kinderen.reduce((s, c) => s + tel(c) + (c.isGroep ? 0 : c.item.effort || 0), 0);
   epics.forEach(tel);
   return epics;
+}
+
+// Sorteert binnen elke groep; de boom zelf blijft staan. Lege waarden en "Zonder epic" komen altijd achteraan.
+function sorteerBoom(knopen, { op, aflopend }) {
+  if (!op) return knopen;
+  const vergelijk = new Intl.Collator('nl', { numeric: true }).compare; // Sprint 9 voor Sprint 10
+  const kleinste = pads => pads.filter(Boolean).sort(vergelijk)[0] || '';
+  // Een epic of feature zonder eigen sprint telt als de eerste sprint van wat eronder hangt.
+  const sprint = k => (k.item && k.item.sprint && k.item.sprintPad) || kleinste(k.kinderen.map(sprint));
+  const waarde = op === 'effort' ? k => (k.isGroep ? k.totaal || null : k.item.effort) : k => sprint(k) || null;
+  const richting = aflopend ? -1 : 1;
+  const loop = lijst => lijst.map(k => ({ k: { ...k, kinderen: loop(k.kinderen) }, w: waarde(k) }))
+    .sort((a, b) => !a.k.item - !b.k.item || (a.w === null) - (b.w === null)
+      || (a.w === null ? 0 : richting * (op === 'effort' ? a.w - b.w : vergelijk(a.w, b.w))))
+    .map(x => x.k);
+  return loop(knopen);
 }
 
 // ---------- Description tonen en teruglezen ----------
@@ -495,6 +558,8 @@ async function maakSnelkoppeling(sjabloon) {
 
 // ---------- Pagina ----------
 function start() {
+  // Selectievakjes in Markdown als teken, want invoervelden laat naarFragment niet door.
+  marked.use({ renderer: { checkbox: ({ checked }) => (checked ? '☑ ' : '☐ ') } });
   const { createApp, ref, reactive, computed, nextTick, onMounted } = Vue;
 
   const sjabloon = document.getElementById('app').innerHTML; // voor de snelkoppeling, voordat Vue het vervangt
@@ -510,15 +575,130 @@ function start() {
       const bezig = ref(false), fout = ref(''), boom = ref([]), items = ref(new Map());
       const dicht = reactive(new Set()), opgehaald = ref('');
 
-      const rijen = computed(() => {
+      const sortering = ref({ op: '', aflopend: false });
+      const gesorteerd = computed(() => sorteerBoom(boom.value, sortering.value));
+      // Alle rijen in volgorde, met de groepen waar ze in zitten; `rijen` zijn de zichtbare.
+      const alleRijen = computed(() => {
         const uit = [];
-        const loop = (k, diepte) => {
-          uit.push({ ...k, diepte });
-          if (!dicht.has(k.sleutel)) k.kinderen.forEach(c => loop(c, diepte + 1));
+        const loop = (k, boven) => {
+          uit.push({ ...k, diepte: boven.length, boven });
+          k.kinderen.forEach(c => loop(c, [...boven, k.sleutel]));
         };
-        boom.value.forEach(k => loop(k, 0));
+        gesorteerd.value.forEach(k => loop(k, []));
         return uit;
       });
+      const rijen = computed(() => alleRijen.value.filter(r => !r.boven.some(s => dicht.has(s))));
+
+      // Effort begint met het hoogste, sprint met de eerste; dan andersom; dan weer de volgorde van de query.
+      function sorteer(op) {
+        const s = sortering.value, eerst = op === 'effort';
+        if (s.op !== op) sortering.value = { op, aflopend: eerst };
+        else if (s.aflopend === eerst) sortering.value = { op, aflopend: !eerst };
+        else sortering.value = { op: '', aflopend: false };
+      }
+
+      const allesDicht = computed(() => boom.value.length > 0 && boom.value.every(k => !k.kinderen.length || dicht.has(k.sleutel)));
+      function klapAlles() {
+        if (allesDicht.value) dicht.clear();
+        else alleRijen.value.forEach(r => { if (r.kinderen.length) dicht.add(r.sleutel); });
+      }
+
+      // --- toetsen en zoeken ---
+      async function springNaar(r, wacht) {
+        r.boven.forEach(s => dicht.delete(s));
+        kies(r.sleutel, wacht);
+        await nextTick();
+        const el = document.querySelector(`[data-sleutel="${r.sleutel}"]`);
+        if (el) el.scrollIntoView({ block: 'nearest' });
+      }
+
+      function opToets(e) {
+        const stap = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        if (!stap || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || dialoog.value.open) return;
+        // In een tekstveld verplaatsen de pijltjes de cursor. Het zoekveld heeft maar één regel, dus daar mag het wel.
+        if (e.target.closest('textarea, select, [contenteditable=true], input:not(.zoekveld)')) return;
+        e.preventDefault();
+        const lijst = rijen.value, nu = alleRijen.value.find(r => r.sleutel === gekozenId.value);
+        let i = lijst.findIndex(r => r.sleutel === gekozenId.value);
+        if (i < 0 && nu) { // ingeklapt: tel vanaf de groep waar het in zit
+          i = lijst.findIndex(r => r.sleutel === nu.boven.find(s => dicht.has(s)));
+          if (stap < 0) i++;
+        }
+        if (i < 0) i = stap > 0 ? -1 : lijst.length;
+        do i += stap; while (lijst[i] && !lijst[i].item);
+        if (lijst[i]) springNaar(lijst[i], 150);
+      }
+
+      const zoek = ref(''), zoekStand = ref('');
+      function zoekVolgende() {
+        const t = zoek.value.trim().toLowerCase();
+        if (!t) return;
+        const alle = alleRijen.value;
+        const treffers = alle.filter(r => r.item && (r.item.titel.toLowerCase().includes(t) || String(r.item.id) === t));
+        if (!treffers.length) { zoekStand.value = 'Niet gevonden'; return; }
+        const nu = alle.findIndex(r => r.sleutel === gekozenId.value);
+        const volgende = treffers.find(r => alle.indexOf(r) > nu) || treffers[0];
+        zoekStand.value = `${treffers.indexOf(volgende) + 1} van ${treffers.length}`;
+        springNaar(volgende);
+      }
+
+      // --- nieuw workitem ---
+      const nieuw = ref(null), nieuwTitel = ref(null), aangemaakt = new Set(), soorten = new Map();
+      let queryIds = [];
+
+      async function openNieuw(epic) {
+        if (nieuw.value && nieuw.value.bezig) return;
+        const n = nieuw.value = { epic, types: soorten.get(epic.project) || [], type: '', titel: '', bezig: false };
+        fout.value = '';
+        await nextTick();
+        const veld = [].concat(nieuwTitel.value)[0]; // een ref in een v-for is een lijst
+        if (veld) veld.focus();
+        try {
+          if (!n.types.length) {
+            // Welk type onder een epic of feature hoort, hangt af van het proces: PBI, User Story, Requirement of Issue.
+            const c = await vraagJson(inst.value, `${basis()}/${encodeURIComponent(epic.project)}/_apis/wit/workitemtypecategories/Microsoft.RequirementCategory?${API}`);
+            const namen = [c.defaultWorkItemType.name, ...c.workItemTypes.map(t => t.name), 'Feature'];
+            soorten.set(epic.project, [...new Set(namen)]);
+          }
+          if (nieuw.value && nieuw.value.epic.id === epic.id) {
+            nieuw.value.types = soorten.get(epic.project);
+            nieuw.value.type = nieuw.value.types[0];
+          }
+        } catch (e) {
+          fout.value = 'De typen workitems konden niet worden opgehaald. ' + e.message;
+        }
+      }
+
+      async function maakNieuw() {
+        const n = nieuw.value;
+        if (n.bezig || !n.type || !n.titel.trim()) return;
+        n.bezig = true;
+        fout.value = '';
+        try {
+          const veld = (naam, value) => ({ op: 'add', path: `/fields/${naam}`, value });
+          const w = await vraagJson(inst.value, `${basis()}/${encodeURIComponent(n.epic.project)}/_apis/wit/workitems/$${encodeURIComponent(n.type)}?${API}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json-patch+json' },
+            body: JSON.stringify([
+              veld('System.Title', n.titel.trim()),
+              // Net als in DevOps zelf: hetzelfde gebied en dezelfde sprint als de epic.
+              veld('System.AreaPath', n.epic.gebied),
+              veld('System.IterationPath', n.epic.sprintPad),
+              { op: 'add', path: '/relations/-', value: { rel: 'System.LinkTypes.Hierarchy-Reverse', url: `${basis()}/_apis/wit/workItems/${n.epic.id}` } },
+            ]),
+          });
+          aangemaakt.add(w.id);
+          nieuw.value = null;
+          const item = { ...naarItem(w, inst.value), ouder: n.epic.id, buitenQuery: false };
+          items.value = new Map(items.value).set(w.id, item);
+          queryIds = [...queryIds, w.id];
+          boom.value = maakBoom(queryIds, items.value);
+          springNaar(alleRijen.value.find(r => r.sleutel === w.id));
+        } catch (e) {
+          n.bezig = false;
+          fout.value = 'Het workitem is niet aangemaakt. ' + e.message;
+        }
+      }
 
       const getal = n => n == null ? '' : n.toLocaleString('nl-NL', { maximumFractionDigits: 2 });
       const stand = computed(() => opgehaald.value &&
@@ -529,8 +709,9 @@ function start() {
         bezig.value = true;
         fout.value = '';
         try {
-          const r = await haalQuery(inst.value);
+          const r = await haalQuery(inst.value, aangemaakt);
           items.value = r.items;
+          queryIds = r.ids;
           boom.value = maakBoom(r.ids, r.items);
           opgehaald.value = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           if (gekozenId.value && !opslaanId.value) {
@@ -560,12 +741,16 @@ function start() {
 
       const itemUrl = id => `${basis()}/_apis/wit/workitems/${id}?${API}`;
 
-      async function kies(id) {
+      async function kies(id, wacht = 0) {
         const nr = ++volgnummer;
         const w = items.value.get(id) || detail.value;
         if (gekozenId.value !== id) voorbeeld.value = true;
         gekozenId.value = id;
         detail.value = { id, type: w.type, titel: w.titel, laden: true };
+        if (wacht) { // wie een pijltje ingedrukt houdt, haalt niet elk item op
+          await new Promise(klaar => setTimeout(klaar, wacht));
+          if (nr !== volgnummer) return;
+        }
         try {
           // Zonder ?fields=, want alleen dan zegt DevOps of het veld HTML of Markdown is.
           const antwoord = await vraagJson(inst.value, itemUrl(id));
@@ -717,7 +902,8 @@ function start() {
           if (SESSIE && new URL(nieuw.devopsUrl).origin !== SESSIE.origin) throw new Error(`Zonder token kan alleen een query op ${SESSIE.origin}.`);
           if (nieuw.devopsUrl !== inst.value.devopsUrl) {
             if (concepten.size) throw new Error('Er zijn nog niet-opgeslagen wijzigingen. Sla die eerst op, of klik op Cancel bij die items.');
-            gekozenId.value = detail.value = null;
+            gekozenId.value = detail.value = nieuw.value = null;
+            aangemaakt.clear();
           }
           schrijfInstellingen(nieuw);
           inst.value = nieuw;
@@ -731,10 +917,12 @@ function start() {
         }
       }
 
+      document.addEventListener('keydown', opToets);
       window.addEventListener('beforeunload', e => { if (concepten.size) e.preventDefault(); });
       onMounted(() => ingesteld.value ? laad() : openInstellingen());
 
       return {
+        sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, openNieuw, maakNieuw,
         ingesteld, bezig, fout, stand, rijen, dicht, laad, klap, kleur, link, getal,
         gekozenId, detail, concepten, gewijzigd, opslaanBezig, brontekst, voorbeeld, editor, weergave, repro,
         kies, opInvoer, wisselVoorbeeld, annuleer, slaOp, weerAfbeelding, openLink,
