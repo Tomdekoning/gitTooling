@@ -688,6 +688,16 @@ async function haalSprints(inst, project) {
 const LICHTGROEN = '#a3dfb6', DONKERGROEN = '#1f7d47', LICHTROOD = '#f5a9a9';
 const kleurBijEffort = n => n === null ? 'transparent' : n <= 3 ? LICHTGROEN : n <= 8 ? DONKERGROEN : LICHTROOD;
 
+// Kleur van een sprint: zijn effort ten opzichte van het gemiddelde van de sprints waarin iets gepland is.
+// Tot de helft lichtgroen, gemiddeld geel, dan oranje, vanaf anderhalf keer lichtrood. Niets gepland is fel rood.
+const DRUKTE = [[0.5, '#30a46c'], [1, '#f5d90a'], [1.25, '#f76b15'], [1.5, '#e5484d']];
+function kleurBijDrukte(totaal, gemiddeld) {
+  if (!totaal) return 'rgb(229 40 45 / .8)';
+  const n = Math.min(1.5, Math.max(0.5, totaal / gemiddeld));
+  const i = Math.max(1, DRUKTE.findIndex(d => n <= d[0])), [a, ka] = DRUKTE[i - 1], [b, kb] = DRUKTE[i];
+  return `color-mix(in srgb, color-mix(in srgb, ${kb} ${Math.round(100 * (n - a) / (b - a))}%, ${ka}) 38%, transparent)`;
+}
+
 const GANTT_JAAR = 2027;
 
 // Valt een sprint (deels) in een van de kwartalen? Zonder datums kijken we of het kwartaal in de naam staat.
@@ -725,10 +735,10 @@ function maakGantt(alleRijen, sprints, kwartalen, teamAan, teamNaam) {
     return { item, kolom, mist: kolom < 0 || item.effort === null, kleur: kleurBijEffort(item.effort) };
   }).sort((a, b) => a.kolom - b.kolom);
 
-  // Eén doorlopend verloop over alle sprints: hoe voller de kleur, hoe meer effort. De zwaarste sprint is het felst.
-  const hoogste = Math.max(0, ...kolommen.map(k => k.totaal));
-  const punten = kolommen.map((k, i) => `color-mix(in srgb, #8b7cf6 ${Math.round(80 * k.totaal / hoogste)}%, transparent) ${((i + 0.5) / kolommen.length * 100).toFixed(2)}%`);
-  const verloop = hoogste ? `linear-gradient(90deg, ${(punten.length > 1 ? punten : [punten[0], punten[0]]).join(', ')})` : '';
+  // Elke sprint zijn eigen kleur, met een zachte overgang naar de sprint ernaast.
+  const gepland = kolommen.filter(k => k.totaal), gemiddeld = gepland.reduce((t, k) => t + k.totaal, 0) / gepland.length;
+  const punten = kolommen.map((k, i) => `${kleurBijDrukte(k.totaal, gemiddeld)} ${((i + 0.2) / kolommen.length * 100).toFixed(2)}% ${((i + 0.8) / kolommen.length * 100).toFixed(2)}%`);
+  const verloop = punten.length ? `linear-gradient(90deg, ${punten.join(', ')})` : '';
   return { rijen, kolommen, verloop, buiten: alle.length - items.length };
 }
 
