@@ -452,6 +452,13 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 - Heeft iemand anders een veld dat jij aanpaste intussen ook gewijzigd, dan slaat Save niets op en vraagt de pagina wat je wilt.
 - Een Description in Markdown blijft Markdown. Afbeeldingen toevoegen kan alleen in DevOps zelf.
 
+**Tab Gantt.** De sprints van de gekozen kwartalen van 2027 staan naast elkaar, de workitems onder elkaar. Welke kwartalen je ziet, kies je onder het tandwiel (standaard Q1); een sprint die deels in een kwartaal valt, telt mee.
+
+- De kleur van een blok is de effort: lichtgroen tot en met 3, donkergroen tot en met 8, daarboven lichtrood. Een gestippeld blok heeft geen effort.
+- Bovenaan staat het totaal per sprint. Hoe voller het paars, hoe zwaarder de sprint.
+- Klik op een blok om het item in de tab Work te openen.
+- De indeling volgt de begin- en einddatum van de sprints in DevOps. Epics, features en taken zonder effort onder een pbi staan er niet in.
+
 ## Problemen
 
 | Melding | Oplossing |

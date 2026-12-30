@@ -43,7 +43,10 @@
 
   #app { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
   header { display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: var(--vlak); border-bottom: 1px solid var(--lijn); }
-  header h1 { font-size: 16px; margin: 0; }
+  .tabs { display: flex; gap: 4px; margin-right: 6px; }
+  .tabs button { font-size: 15px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 5px 10px 3px; color: var(--zacht); }
+  .tabs button:hover { color: var(--accent); }
+  .tabs button[aria-selected=true] { border-bottom-color: var(--accent); color: var(--tekst); font-weight: 600; }
   header .stand { color: var(--zacht); }
   .tandwiel { padding: 5px 8px; display: flex; }
   .melding { padding: 8px 16px; background: var(--foutvlak); color: var(--fout); white-space: pre-line; }
@@ -147,6 +150,29 @@
   .extra { margin-top: 20px; }
   .extra h3 { font-size: 14px; margin: 0 0 8px; }
 
+  .gantt { min-height: 0; overflow: auto; background: var(--vlak); }
+  .vel { min-width: calc(380px + var(--n) * 96px); }
+  .ganttkop { position: sticky; top: 0; z-index: 2; background: var(--achter); border-bottom: 1px solid var(--lijn); }
+  .ganttrij { display: grid; grid-template-columns: 380px repeat(var(--n), minmax(96px, 1fr)); align-items: center; min-height: 30px; border-bottom: 1px solid var(--lijn); }
+  .ganttrij > * { grid-row: 1; }
+  .ganttrij .label { grid-column: 1; position: sticky; left: 0; z-index: 1; align-self: stretch; display: flex; align-items: center; padding: 0 12px 0 20px; background: var(--vlak); border-right: 1px solid var(--lijn); white-space: nowrap; overflow: hidden; }
+  .ganttkop .label { background: var(--achter); }
+  .label a:not(:hover) { text-decoration: none; }
+  .legenda { gap: 12px; font-size: 12px; color: var(--zacht); }
+  .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  .sprint { padding: 6px 4px; text-align: center; font-weight: 600; overflow-wrap: anywhere; }
+  .sprint small { display: block; font-weight: 400; color: var(--zacht); }
+  .sprint.nu { box-shadow: inset 0 -3px var(--accent); }
+  .totalen { min-height: 40px; font-weight: 600; border-bottom: 0; }
+  .totaal { text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .zwaarte { grid-column: 2 / -1; align-self: stretch; }
+  .baan { grid-column: 2 / -1; align-self: stretch; background: linear-gradient(90deg, var(--lijn) 1px, transparent 1px) 0 0 / calc(100% / var(--n)) 100%; }
+  .buitenkwartaal { margin: 0; padding: 6px 20px; position: sticky; left: 0; width: max-content; font-size: 12px; color: var(--zacht); }
+  .blok { margin: 3px 4px; padding: 1px 8px; border: 0; font-weight: 600; font-variant-numeric: tabular-nums; color: #16311f; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 72%, #fff)); }
+  .blok.donker { color: #fff; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 85%, #fff)); }
+  .blok.geen { color: var(--zacht); background: none; border: 1px dashed var(--zacht); }
+  .blok:hover { outline: 2px solid var(--accent); }
+
   dialog { width: 640px; border: 1px solid var(--lijn); border-radius: 8px; background: var(--vlak); color: inherit; padding: 20px 24px; }
   dialog::backdrop { background: rgb(0 0 0 / .4); }
   dialog h2 { margin: 0 0 12px; font-size: 18px; }
@@ -156,6 +182,9 @@
   dialog small { display: block; color: var(--zacht); margin-top: 3px; }
   dialog textarea { min-height: 220px; max-height: 50vh; font-weight: 400; }
   dialog .naast { display: grid; grid-template-columns: 140px 1fr; gap: 16px; }
+  dialog fieldset { border: 0; padding: 0; margin: 14px 0 0; display: flex; gap: 18px; }
+  dialog legend { font-weight: 600; padding: 0; }
+  dialog fieldset .vink { margin-top: 4px; }
   dialog .zonder { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--lijn); }
   dialog .zonder small { margin-bottom: 8px; }
   .sleep { display: inline-block; padding: 2px 12px; border: 1px dashed var(--accent); border-radius: 4px; text-decoration: none; cursor: grab; }
@@ -169,14 +198,40 @@
     <button class="tandwiel" @click="openInstellingen" title="Instellingen" aria-label="Instellingen">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
-    <h1>Work</h1>
+    <nav class="tabs" role="tablist" aria-label="Weergave">
+      <button v-for="t in ['Work', 'Gantt']" :key="t" role="tab" :aria-selected="tab === t" @click="kiesTab(t)">{{ t }}</button>
+    </nav>
     <span class="stand" role="status">{{ stand }}</span>
     <button @click="laad" :disabled="bezig || !ingesteld" title="Haal de query opnieuw op uit DevOps">{{ bezig ? 'Bezig…' : 'Vernieuwen' }}</button>
   </header>
 
   <div><div v-if="fout" class="melding" role="alert">{{ fout }}</div></div>
 
-  <main>
+  <section v-if="tab === 'Gantt'" class="gantt" aria-label="Gantt">
+    <div v-if="!gantt.rijen.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : 'Geen workitems in ' + kwartaalTekst + '. Kies andere kwartalen in de instellingen, of controleer of de sprints in DevOps een begin- en einddatum hebben.' }}</div>
+    <div v-else class="vel" :style="{ '--n': gantt.kolommen.length }">
+      <div class="ganttkop">
+        <div class="ganttrij">
+          <div class="label legenda"><span v-for="l in legenda" :key="l.tekst"><i :style="{ background: l.kleur }"></i>{{ l.tekst }}</span></div>
+          <div v-for="(k, i) in gantt.kolommen" :key="k.pad" class="sprint" :class="{ nu: k.nu }" :style="{ gridColumn: i + 2 }" :title="k.pad">{{ k.kort }}<small>{{ k.nu ? 'huidig, ' : '' }}{{ k.periode }}</small></div>
+        </div>
+        <div class="ganttrij totalen">
+          <div class="label">Totaal effort per sprint, {{ kwartaalTekst }}</div>
+          <div v-if="gantt.verloop" class="zwaarte" :style="{ background: gantt.verloop }"></div>
+          <div v-for="(k, i) in gantt.kolommen" :key="k.pad" class="totaal" :style="{ gridColumn: i + 2 }">{{ getal(k.totaal) }}</div>
+        </div>
+      </div>
+      <p v-if="gantt.buiten" class="buitenkwartaal">{{ gantt.buiten === 1 ? '1 workitem staat' : gantt.buiten + ' workitems staan' }} niet in een sprint in {{ kwartaalTekst }}.</p>
+      <div v-for="r in gantt.rijen" :key="r.item.id" class="ganttrij">
+        <div class="label"><a :href="link(r.item)" target="_blank" rel="noopener noreferrer" :title="r.item.titel">{{ r.label }}</a></div>
+        <div class="baan"></div>
+        <button class="blok" :class="{ donker: r.kleur === DONKERGROEN, geen: r.item.effort === null }" :style="{ gridColumn: r.kolom + 2, '--blok': r.kleur }" @click="naarWork(r.item.id)"
+                :title="r.item.titel + '\nEffort: ' + (getal(r.item.effort) || 'niet ingevuld') + '\nKlik om te openen in Work'">{{ getal(r.item.effort) || '–' }}</button>
+      </div>
+    </div>
+  </section>
+
+  <main v-show="tab === 'Work'">
     <section class="lijst" aria-label="Workitems">
       <form class="zoek" role="search" @submit.prevent="zoekVolgende">
         <div class="vak">
@@ -334,6 +389,10 @@
         <option value="Microsoft.VSTS.Scheduling.StoryPoints">Agile</option>
         <option value="Microsoft.VSTS.Scheduling.Size">CMMI</option>
       </datalist>
+      <fieldset>
+        <legend>Kwartalen in de Gantt ({{ GANTT_JAAR }})</legend>
+        <label v-for="q in 4" :key="q" class="vink"><input type="checkbox" v-model="invoer.kwartalen" :value="q"> Q{{ q }}</label>
+      </fieldset>
       <div v-if="!sessie" class="zonder">
         <b>Liever zonder token?</b> Sleep deze snelkoppeling naar je bladwijzerbalk:
         <a v-if="snelkoppeling" class="sleep" :href="snelkoppeling" @click.prevent>Work</a>
@@ -373,11 +432,12 @@ function leesInstellingen() {
     token: s.token || sessionStorage.getItem(SLEUTEL) || '',
     onthoud: s.onthoud !== false,
     effortVeld: s.effortVeld || 'Microsoft.VSTS.Scheduling.Effort',
+    kwartalen: Array.isArray(s.kwartalen) ? s.kwartalen : [1],
   };
 }
 
 function schrijfInstellingen(s) {
-  if (SESSIE) return localStorage.setItem(SLEUTEL, JSON.stringify({ queryUrl: s.queryUrl, devopsUrl: s.devopsUrl, effortVeld: s.effortVeld }));
+  if (SESSIE) return localStorage.setItem(SLEUTEL, JSON.stringify({ queryUrl: s.queryUrl, devopsUrl: s.devopsUrl, effortVeld: s.effortVeld, kwartalen: s.kwartalen }));
   localStorage.setItem(SLEUTEL, JSON.stringify({ ...s, token: s.onthoud ? s.token : '' }));
   if (s.onthoud) sessionStorage.removeItem(SLEUTEL);
   else sessionStorage.setItem(SLEUTEL, s.token);
@@ -572,11 +632,59 @@ async function haalSprints(inst, project) {
   const loop = (k, boven, diepte) => {
     const pad = [...boven, k.name], a = k.attributes || {};
     const nu = a.startDate && a.finishDate && a.startDate.slice(0, 10) <= vandaag && vandaag <= a.finishDate.slice(0, 10);
-    uit.push({ pad: pad.join('\\'), naam: diepte ? '\u2003'.repeat(diepte - 1) + k.name + (nu ? ' (huidig)' : '') : 'Geen sprint' });
+    uit.push({ pad: pad.join('\\'), kort: k.name, ouder: boven.join('\\'), start: a.startDate || '', einde: a.finishDate || '', nu: !!nu, naam: diepte ? '\u2003'.repeat(diepte - 1) + k.name + (nu ? ' (huidig)' : '') : 'Geen sprint' });
     (k.children || []).forEach(c => loop(c, pad, diepte + 1));
   };
   loop(top, [], 0);
   return uit;
+}
+
+// ---------- Gantt ----------
+const LICHTGROEN = '#a3dfb6', DONKERGROEN = '#1f7d47', LICHTROOD = '#f5a9a9';
+const kleurBijEffort = n => n === null ? 'transparent' : n <= 3 ? LICHTGROEN : n <= 8 ? DONKERGROEN : LICHTROOD;
+
+const GANTT_JAAR = 2027;
+
+// Valt een sprint (deels) in een van de kwartalen? Zonder datums kijken we of het kwartaal in de naam staat.
+function inKwartalen(s, kwartalen) {
+  if (s.start && s.einde) {
+    return kwartalen.some(q => {
+      const van = new Date(Date.UTC(GANTT_JAAR, (q - 1) * 3, 1)).toISOString(), tot = new Date(Date.UTC(GANTT_JAAR, q * 3, 1)).toISOString();
+      return s.start < tot && s.einde >= van;
+    });
+  }
+  const q = s.pad.match(/Q([1-4])/i);
+  return !!q && s.pad.includes(String(GANTT_JAAR)) && kwartalen.includes(Number(q[1]));
+}
+
+// Rijen: de workitems, op volgorde van sprint. Kolommen: de sprints in de gekozen kwartalen.
+function maakGantt(alleRijen, sprints, kwartalen) {
+  // Epics en features niet; een taak onder een pbi alleen als die zelf effort heeft.
+  const alle = alleRijen.filter(r => r.item && !r.isGroep && (r.item.effort !== null || !r.onderWerk)).map(r => r.item);
+  const gebruikt = new Set(alle.filter(w => w.sprint).map(w => w.sprintPad));
+  let lijst = sprints.filter(s => inKwartalen(s, kwartalen));
+  // Een lege sprint alleen als die naast een gebruikte staat; anders komen de sprints van andere teams erbij.
+  const ouders = new Set(lijst.filter(s => gebruikt.has(s.pad)).map(s => s.ouder));
+  lijst = lijst.filter(s => gebruikt.has(s.pad) || ouders.has(s.ouder));
+  if (lijst.every(s => s.start)) lijst.sort((a, b) => a.start.localeCompare(b.start));
+
+  const dag = d => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const kolommen = lijst.map(s => ({ ...s, periode: s.start && s.einde ? `${dag(s.start)} – ${dag(s.einde)}` : '', totaal: 0 }));
+  const items = alle.filter(w => lijst.some(s => s.pad === w.sprintPad));
+
+  const index = new Map(kolommen.map((k, i) => [k.pad, i]));
+  const rijen = items.map(item => {
+    const kolom = index.get(item.sprintPad);
+    kolommen[kolom].totaal += item.effort || 0;
+    const titel = [...item.titel];
+    return { item, kolom, kleur: kleurBijEffort(item.effort), label: `${item.id} ${titel.slice(0, 40).join('')}${titel.length > 40 ? '…' : ''}` };
+  }).sort((a, b) => a.kolom - b.kolom);
+
+  // Eén doorlopend verloop over alle sprints: hoe voller de kleur, hoe meer effort. De zwaarste sprint is het felst.
+  const hoogste = Math.max(0, ...kolommen.map(k => k.totaal));
+  const punten = kolommen.map((k, i) => `color-mix(in srgb, #8b7cf6 ${Math.round(80 * k.totaal / hoogste)}%, transparent) ${((i + 0.5) / kolommen.length * 100).toFixed(2)}%`);
+  const verloop = hoogste ? `linear-gradient(90deg, ${(punten.length > 1 ? punten : [punten[0], punten[0]]).join(', ')})` : '';
+  return { rijen, kolommen, verloop, buiten: alle.length - items.length };
 }
 
 async function heeftVeld(inst, project, type, veld) {
@@ -780,6 +888,35 @@ function start() {
         else alleRijen.value.forEach(r => { if (r.kinderen.length) dicht.add(r.sleutel); });
       }
 
+      // --- tabs en gantt ---
+      const tab = ref('Work'), alleSprints = ref([]);
+      const gantt = computed(() => {
+        const werk = new Set(alleRijen.value.filter(r => r.item && !r.isGroep).map(r => r.sleutel));
+        return maakGantt(alleRijen.value.map(r => ({ ...r, onderWerk: r.boven.some(s => werk.has(s)) })), alleSprints.value, inst.value.kwartalen);
+      });
+      const kwartaalTekst = computed(() => ([...inst.value.kwartalen].sort().map(q => 'Q' + q).join(', ') || 'geen kwartaal') + ' ' + GANTT_JAAR);
+      const legenda = [{ kleur: LICHTGROEN, tekst: 't/m 3' }, { kleur: DONKERGROEN, tekst: 't/m 8' }, { kleur: LICHTROOD, tekst: 'meer dan 8' }];
+
+      function kiesTab(t) {
+        tab.value = t;
+        if (t === 'Gantt') laadSprints();
+      }
+
+      async function laadSprints() {
+        const projecten = [...new Set([...items.value.values()].map(w => w.project))];
+        try {
+          alleSprints.value = (await Promise.all(projecten.map(p => eenKeer(`sprints ${p}`, () => haalSprints(inst.value, p))))).flat();
+        } catch (e) {
+          fout.value = 'De sprints konden niet worden opgehaald, dus de volgorde kan afwijken. ' + e.message;
+        }
+      }
+
+      async function naarWork(id) {
+        tab.value = 'Work';
+        await nextTick();
+        springNaar(alleRijen.value.find(r => r.sleutel === id));
+      }
+
       // --- toetsen en zoeken ---
       async function springNaar(r, wacht) {
         r.boven.forEach(s => dicht.delete(s));
@@ -791,7 +928,7 @@ function start() {
 
       function opToets(e) {
         const stap = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-        if (e.ctrlKey || e.altKey || e.metaKey || dialoog.value.open || nieuwDialoog.value.open) return;
+        if (tab.value !== 'Work' || e.ctrlKey || e.altKey || e.metaKey || dialoog.value.open || nieuwDialoog.value.open) return;
         if (e.key === '+' && !e.target.closest('textarea, select, input, [contenteditable=true]')) {
           e.preventDefault();
           openNieuwBijKeuze();
@@ -919,6 +1056,7 @@ function start() {
           items.value = r.items;
           queryIds = r.ids;
           boom.value = maakBoom(r.ids, r.items);
+          if (tab.value === 'Gantt') laadSprints();
           opgehaald.value = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           if (gekozenId.value && !opslaanId.value) {
             if (r.items.has(gekozenId.value) || concepten.has(gekozenId.value)) kies(gekozenId.value);
@@ -1221,6 +1359,7 @@ function start() {
       onMounted(() => ingesteld.value ? laad() : openInstellingen());
 
       return {
+        tab, kiesTab, gantt, kwartaalTekst, GANTT_JAAR, legenda, naarWork, DONKERGROEN,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw, metHuidige,
         reviewed, wisselReviewed, kleurVoor,
         keuzes, veldEffort, veldSprint, effortFout, sprintOpties, zet, isGroepType,
