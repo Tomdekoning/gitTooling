@@ -415,6 +415,33 @@ fpdb && fpdb-meet          # controleren
 
 Alle scripts kennen `--help`; de scripts die iets veranderen, kennen `-n` om eerst te zien wat er verandert. Hoe het werkt en wat elk script precies doet: [pdb/README.md](pdb/README.md).
 
+## work.html: workitems uit Azure DevOps
+
+Een pagina met de workitems uit een DevOps-query: links de lijst per epic, feature en workitem met de totalen in Effort, rechts de Description van het gekozen item, die je kunt aanpassen en opslaan. Het is één bestand zonder installatie:
+
+```bash
+start ~/gitTooling/work.html
+```
+
+Klik de eerste keer op het tandwiel en vul in:
+
+| Instelling | Wat |
+|---|---|
+| Url van de query | de url uit de adresbalk van een opgeslagen query, zoals `https://dev.azure.com/org/project/_queries/query/<id>/` |
+| Url van DevOps | wordt ingevuld vanuit de query-url |
+| Personal access token | een token voor deze organisatie, met alleen de scope Work Items (Read & write) |
+| Veld voor Effort | standaard `Microsoft.VSTS.Scheduling.Effort` (Scrum); kies `StoryPoints` bij Agile of `Size` bij CMMI |
+
+De instellingen staan in localStorage van je browser, ook het token, en dat is daar leesbaar. Zet het vinkje uit als je het token niet wilt bewaren; dan vul je het in elk nieuw tabblad opnieuw in.
+
+- Klik op een rij voor de Description; klik op de titel om het item in DevOps te openen.
+- Het totaal van een feature is de som van de workitems eronder, dat van een epic de som van zijn features. Effort die op de epic of feature zelf staat, telt niet mee.
+- Alleen workitems uit de query tellen mee. Bovenliggende items die niet in de query zitten, haalt de pagina er zelf bij.
+- Een item zonder feature of epic staat onder "Zonder feature" of "Zonder epic".
+- Een oranje stip is een wijziging die nog niet is opgeslagen. Die blijft staan als je een ander item kiest of vernieuwt, maar niet als je de pagina sluit.
+- Heeft iemand anders de Description intussen gewijzigd, dan slaat Save niets op en vraagt de pagina wat je wilt.
+- Een Description in Markdown blijft Markdown. Afbeeldingen toevoegen kan alleen in DevOps zelf.
+
 ## Problemen
 
 | Melding | Oplossing |
