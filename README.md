@@ -445,6 +445,7 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 - Een item zonder feature staat direct onder zijn epic; een item zonder epic staat onder "Zonder epic".
 - Klik op Effort of Sprint in de kop om te sorteren, binnen elke epic en feature. Een epic of feature zonder eigen sprint telt als de eerste sprint van wat eronder hangt.
 - Pijltje omhoog en omlaag kiezen het vorige en volgende item. Zoek op een deel van de titel; elke Enter springt naar de volgende treffer.
+- Ctrl + , (komma) opent een lijst met de 15 laatst geopende workitems, Ctrl + . (punt) een lijst met de epics. Kies met pijltje omhoog en omlaag, open met Enter, sluit met Esc. Dit werkt in beide tabs; het gekozen item opent in Work.
 - De knop "+ pbi" bij een epic (of de toets +, voor de epic van het gekozen item) opent een venster voor een nieuw pbi: titel, description (Markdown), effort en sprint. Het krijgt het gebied van de epic. Valt het buiten je query, dan blijft het staan (cursief) tot je de pagina sluit.
 - De kleur in de kolom State (readiness) zegt hoeveel regels de Description heeft: rood tot en met 3, oranje tot en met 10, geel tot en met 15, daarboven groen. De grenzen en kleuren pas je aan onder het tandwiel. Een lange alinea telt voor elke 120 tekens als een regel. Bij epics staat geen State.
 - Een workitem zonder effort heeft een rood vakje met (!) in de kolom Effort. Dat geldt niet voor taken onder een pbi.
