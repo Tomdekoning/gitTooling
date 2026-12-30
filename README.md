@@ -457,7 +457,7 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 
 - De kleur van een blok is de effort: lichtgroen tot en met 3, donkergroen tot en met 8, daarboven lichtrood. Een gestippeld blok heeft geen effort.
 - Een rij is lichtrood als het workitem geen effort of geen sprint heeft. Workitems zonder sprint staan bovenaan, welke kwartalen of teams je ook kiest.
-- Bovenaan staat het totaal per sprint. Hoe voller het paars, hoe zwaarder de sprint.
+- Bovenaan staat het totaal per sprint. De kleur vergelijkt een sprint met het gemiddelde van de getoonde sprints waarin effort gepland is: lichtgroen tot de helft, geel rond het gemiddelde, dan oranje, en lichtrood vanaf anderhalf keer het gemiddelde. Een sprint zonder effort is fel rood.
 - Eindigt de naam van een sprint op een teamcode, zoals `2027 - IP21 - Sprint 3 - IP21 S3 - BLK0005542`, dan kies je onder het tandwiel met vinkjes welke teams je ziet. Standaard zijn dat de teams met workitems in je query. Geef je een team een naam, dan zie je `5542 Naam` in plaats van de code, ook in de tab Work.
 - Klik op een blok om het item in de tab Work te openen.
 - De indeling volgt de begin- en einddatum van de sprints in DevOps. Epics, features en taken zonder effort onder een pbi staan er niet in.
