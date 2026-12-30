@@ -438,13 +438,14 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 
 `work-console.js` is gemaakt door `work.html`: pas het niet met de hand aan, maar vervang na een wijziging in `work.html` de inhoud door wat de knop "Code voor de console kopiëren" geeft.
 
+- Klik op de Description om die te bewerken; links erin openen gewoon. De comments staan eronder, de nieuwste bovenaan (alleen lezen).
 - Klik op een rij voor de Description; klik op de titel om het item in DevOps te openen.
 - Het totaal van een feature is de som van de workitems eronder, dat van een epic de som van zijn features. Effort die op de epic of feature zelf staat, telt niet mee.
 - Alleen workitems uit de query tellen mee. Bovenliggende items die niet in de query zitten, haalt de pagina er zelf bij.
 - Een item zonder feature staat direct onder zijn epic; een item zonder epic staat onder "Zonder epic".
 - Klik op Effort of Sprint in de kop om te sorteren, binnen elke epic en feature. Een epic of feature zonder eigen sprint telt als de eerste sprint van wat eronder hangt.
 - Pijltje omhoog en omlaag kiezen het vorige en volgende item. Zoek op een deel van de titel; elke Enter springt naar de volgende treffer.
-- De + bij een epic maakt een workitem onder die epic aan, met hetzelfde gebied en dezelfde sprint. Valt het buiten je query, dan blijft het staan (grijs) tot je de pagina sluit.
+- De knop "+ pbi" bij een epic maakt een workitem onder die epic aan, met hetzelfde gebied en dezelfde sprint. Valt het buiten je query, dan blijft het staan (grijs) tot je de pagina sluit.
 - Een oranje stip is een wijziging die nog niet is opgeslagen. Die blijft staan als je een ander item kiest of vernieuwt, maar niet als je de pagina sluit.
 - Heeft iemand anders een veld dat jij aanpaste intussen ook gewijzigd, dan slaat Save niets op en vraagt de pagina wat je wilt.
 - Een Description in Markdown blijft Markdown. Afbeeldingen toevoegen kan alleen in DevOps zelf.
