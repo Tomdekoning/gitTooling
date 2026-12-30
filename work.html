@@ -82,7 +82,15 @@
   .inhoud > .titelbalk { padding: 12px 20px; border-bottom: 1px solid var(--lijn); }
   .titelbalk h2 { margin: 0; font-size: 18px; }
   .balk { display: flex; align-items: center; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--lijn); }
-  .balk h3 { margin: 0 auto 0 0; font-size: 14px; }
+  .balk label { color: var(--zacht); }
+  .balk label + label { margin-left: 12px; }
+  .balk input, .balk select { font: inherit; color: var(--tekst); background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 5px 8px; margin-left: 4px; }
+  .balk input { width: 80px; text-align: right; }
+  .balk select { max-width: 280px; }
+  .balk [aria-invalid=true] { border-color: var(--fout); }
+  .balk .ruimte { margin-right: auto; }
+  .tekstkop { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .tekstkop h3 { margin: 0; font-size: 14px; }
   .balk .wijziging { color: var(--zacht); }
   .tekstvlak { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; display: flex; flex-direction: column; }
   /* Vaste, rustige maten. Lettergroottes en lettertypen die in de tekst zelf staan (vaak meegekomen met
@@ -190,21 +198,31 @@
           <h2>{{ detail.titel }}</h2>
         </div>
         <div v-if="detail.fout" class="melding" role="alert">{{ detail.fout }}</div>
-        <div v-if="detail.laden" class="leeg">Description ophalen…</div>
+        <div v-if="detail.laden" class="leeg">Workitem ophalen…</div>
         <template v-else-if="detail.geladen">
           <div v-if="detail.conflict" class="melding" role="alert">
-            Iemand anders heeft deze Description intussen gewijzigd. Er is niets opgeslagen.
+            Iemand anders heeft dit intussen gewijzigd: {{ detail.conflict }}. Er is niets opgeslagen.
             <button @click="annuleer">Nieuwste versie laden, mijn wijziging weggooien</button>
             <button @click="slaOp(true)">Mijn versie toch opslaan</button>
           </div>
           <div class="balk">
-            <h3>Description</h3>
+            <label v-if="keuzes.metEffort">Effort
+              <input v-model="veldEffort" inputmode="decimal" :disabled="opslaanBezig" :aria-invalid="effortFout" @input="zet('effort', veldEffort)" @keydown.enter="slaOp(false)"
+                     :title="effortFout ? 'Vul een getal in' : isGroepType(detail.type) ? 'Effort van dit item zelf; telt niet mee in de totalen links' : ''"></label>
+            <label>Sprint
+              <select v-model="veldSprint" :disabled="opslaanBezig" @change="zet('sprint', veldSprint)">
+                <option v-for="p in sprintOpties" :key="p.pad" :value="p.pad">{{ p.naam }}</option>
+              </select></label>
+            <span class="ruimte"></span>
             <span class="wijziging" role="status">{{ opslaanBezig ? 'Opslaan…' : gewijzigd ? 'Niet opgeslagen' : detail.opgeslagen ? 'Opgeslagen' : '' }}</span>
-            <button v-if="detail.vorm === 'markdown'" @click="wisselVoorbeeld">{{ voorbeeld ? 'Bewerken' : 'Voorbeeld' }}</button>
             <button @click="annuleer" :disabled="!gewijzigd || opslaanBezig">Cancel</button>
-            <button class="hoofd" @click="slaOp(false)" :disabled="!gewijzigd || opslaanBezig">Save</button>
+            <button class="hoofd" @click="slaOp(false)" :disabled="!gewijzigd || opslaanBezig || effortFout">Save</button>
           </div>
           <div class="tekstvlak">
+            <div class="tekstkop">
+              <h3>Description</h3>
+              <button v-if="detail.vorm === 'markdown'" @click="wisselVoorbeeld">{{ voorbeeld ? 'Bewerken' : 'Voorbeeld' }}</button>
+            </div>
             <div v-if="detail.vorm === 'html'" ref="editor" class="opmaak" :contenteditable="!opslaanBezig" role="textbox" aria-multiline="true" aria-label="Description"
                  title="Ctrl+klik opent een link" @input="opInvoer" @paste="weerAfbeelding" @drop="weerAfbeelding" @click="openLink"></div>
             <div v-else-if="voorbeeld" ref="weergave" class="opmaak" @click="openLink"></div>
@@ -450,6 +468,34 @@ function sorteerBoom(knopen, { op, aflopend }) {
       || (a.w === null ? 0 : richting * (op === 'effort' ? a.w - b.w : vergelijk(a.w, b.w))))
     .map(x => x.k);
   return loop(knopen);
+}
+
+// ---------- Effort en sprint ----------
+const effortTekst = n => n == null ? '' : String(n).replace('.', ',');
+
+// '' wordt null (leeg veld); undefined is geen geldig getal.
+function leesEffort(tekst) {
+  const t = tekst.trim().replace(',', '.');
+  return t === '' ? null : /^\d+(\.\d+)?$/.test(t) ? Number(t) : undefined;
+}
+
+// Alle sprints van een project, in de volgorde van DevOps. Het project zelf betekent: nog geen sprint.
+async function haalSprints(inst, project) {
+  const top = await vraagJson(inst, `${inst.devopsUrl}/${encodeURIComponent(project)}/_apis/wit/classificationnodes/iterations?$depth=10&${API}`);
+  const vandaag = new Date().toISOString().slice(0, 10), uit = [];
+  const loop = (k, boven, diepte) => {
+    const pad = [...boven, k.name], a = k.attributes || {};
+    const nu = a.startDate && a.finishDate && a.startDate.slice(0, 10) <= vandaag && vandaag <= a.finishDate.slice(0, 10);
+    uit.push({ pad: pad.join('\\'), naam: diepte ? '\u2003'.repeat(diepte - 1) + k.name + (nu ? ' (huidig)' : '') : 'Geen sprint' });
+    (k.children || []).forEach(c => loop(c, pad, diepte + 1));
+  };
+  loop(top, [], 0);
+  return uit;
+}
+
+async function heeftVeld(inst, project, type, veld) {
+  const a = await vraagJson(inst, `${inst.devopsUrl}/${encodeURIComponent(project)}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/fields?${API}`);
+  return a.value.some(v => v.referenceName.toLowerCase() === veld.toLowerCase());
 }
 
 // ---------- Description tonen en teruglezen ----------
@@ -708,6 +754,7 @@ function start() {
         if (bezig.value || !ingesteld.value) return;
         bezig.value = true;
         fout.value = '';
+        onthouden.clear();
         try {
           const r = await haalQuery(inst.value, aangemaakt);
           items.value = r.items;
@@ -729,8 +776,9 @@ function start() {
       const kleur = type => ({ Epic: '#e06c00', Feature: '#773b93', Bug: '#cc293d', Task: '#c9a400' })[type] || '#009ccc';
       const link = w => `${basis()}/${encodeURIComponent(w.project)}/_workitems/edit/${w.id}`;
 
-      // --- Description ---
-      // concepten: id -> { tekst, bron, rev, vorm }: de wijziging, en de versie waarop die is gebaseerd.
+      // --- het gekozen item: Description, Effort en Sprint ---
+      // concepten: id -> { nieuw, bron, rev, vorm }. `nieuw` heeft alleen de gewijzigde velden (tekst, effort, sprint);
+      // `bron` heeft alle drie zoals ze waren in de versie (rev) waarop de wijziging is gebaseerd.
       // Wie van item wisselt of vernieuwt, houdt zijn wijziging.
       const gekozenId = ref(null), detail = ref(null), concepten = reactive(new Map()), opslaanId = ref(null);
       const brontekst = ref(''), voorbeeld = ref(true);
@@ -738,6 +786,31 @@ function start() {
       const gewijzigd = computed(() => !!detail.value && concepten.has(detail.value.id));
       const opslaanBezig = computed(() => !!detail.value && opslaanId.value === detail.value.id);
       let volgnummer = 0, beginstand = '';
+
+      const veldEffort = ref(''), veldSprint = ref(''), keuzes = ref({ metEffort: true, sprints: [] });
+      const effortFout = computed(() => leesEffort(veldEffort.value) === undefined);
+      const sprintOpties = computed(() => {
+        const s = keuzes.value.sprints, nu = veldSprint.value;
+        return s.some(p => p.pad === nu) ? s : [{ pad: nu, naam: nu }, ...s];
+      });
+
+      // Sprints per project en velden per type veranderen zelden: één keer ophalen, tot je op Vernieuwen klikt.
+      const onthouden = new Map();
+      function eenKeer(sleutel, haal) {
+        if (!onthouden.has(sleutel)) onthouden.set(sleutel, haal().catch(e => { onthouden.delete(sleutel); throw e; }));
+        return onthouden.get(sleutel);
+      }
+
+      async function laadKeuzes(d) {
+        const i = inst.value;
+        const [veld, sprints] = await Promise.allSettled([
+          eenKeer(`veld ${d.project} ${d.type} ${i.effortVeld}`, () => heeftVeld(i, d.project, d.type, i.effortVeld)),
+          eenKeer(`sprints ${d.project}`, () => haalSprints(i, d.project)),
+        ]);
+        if (!detail.value || detail.value.id !== d.id) return;
+        keuzes.value = { metEffort: veld.value !== false, sprints: sprints.value || [] };
+        if (sprints.reason) detail.value.fout = 'De sprints konden niet worden opgehaald. ' + sprints.reason.message;
+      }
 
       const itemUrl = id => `${basis()}/_apis/wit/workitems/${id}?${API}`;
 
@@ -764,10 +837,16 @@ function start() {
         const f = werkitem.fields;
         detail.value = {
           id: werkitem.id, type: f['System.WorkItemType'], titel: f['System.Title'], rev: werkitem.rev,
-          bron: f[VELD_TEKST] || '', repro: f[VELD_REPRO] || '', vorm, geladen: true, opgeslagen,
+          project: f['System.TeamProject'], bron: bronVan(werkitem), repro: f[VELD_REPRO] || '', vorm, geladen: true, opgeslagen,
           reproMarkdown: ((werkitem.multilineFieldsFormat || {})[VELD_REPRO] || '').toLowerCase() === 'markdown',
         };
+        laadKeuzes(detail.value);
         return teken();
+      }
+
+      function bronVan(werkitem) {
+        const { effort, sprintPad } = naarItem(werkitem, inst.value);
+        return { tekst: werkitem.fields[VELD_TEKST] || '', effort, sprint: sprintPad };
       }
 
       const markdown = t => marked.parse(t, { gfm: true, breaks: true });
@@ -778,30 +857,38 @@ function start() {
       }
 
       async function teken() {
-        const d = detail.value, concept = concepten.get(d.id);
-        const tekst = concept ? concept.tekst : d.bron;
+        const d = detail.value, { nieuw = {} } = concepten.get(d.id) || {};
+        const tekst = nieuw.tekst ?? d.bron.tekst;
         brontekst.value = tekst;
+        veldEffort.value = nieuw.effort ?? effortTekst(d.bron.effort);
+        veldSprint.value = nieuw.sprint ?? d.bron.sprint;
         await nextTick();
         if (detail.value !== d) return;
         if (d.vorm === 'html' && editor.value) {
           const los = stil.createElement('div');
-          los.append(naarFragment(d.bron, basis()));
+          los.append(naarFragment(d.bron.tekst, basis()));
           beginstand = naarHtml(los);
           vul(editor.value, tekst);
         } else {
-          beginstand = d.bron;
+          beginstand = d.bron.tekst;
           if (weergave.value) d.vorm === 'markdown' ? vul(weergave.value, markdown(tekst)) : (weergave.value.textContent = tekst);
         }
         if (repro.value) vul(repro.value, d.reproMarkdown ? markdown(d.repro) : d.repro);
       }
 
       function opInvoer() {
+        zet('tekst', detail.value.vorm === 'html' ? naarHtml(editor.value) : brontekst.value);
+      }
+
+      function zet(veld, waarde) {
         const d = detail.value;
-        const tekst = d.vorm === 'html' ? naarHtml(editor.value) : brontekst.value;
         d.opgeslagen = false;
-        if (tekst === beginstand) { concepten.delete(d.id); d.conflict = false; return; }
-        const oud = concepten.get(d.id) || { bron: d.bron, rev: d.rev, vorm: d.vorm };
-        concepten.set(d.id, { ...oud, tekst });
+        const c = concepten.get(d.id) || { nieuw: {}, bron: d.bron, rev: d.rev, vorm: d.vorm };
+        const zelfde = veld === 'tekst' ? waarde === beginstand : veld === 'effort' ? leesEffort(waarde) === d.bron.effort : waarde === d.bron.sprint;
+        const nieuw = { ...c.nieuw, [veld]: waarde };
+        if (zelfde) delete nieuw[veld];
+        if (Object.keys(nieuw).length) concepten.set(d.id, { ...c, nieuw });
+        else { concepten.delete(d.id); d.conflict = ''; }
       }
 
       function wisselVoorbeeld() { voorbeeld.value = !voorbeeld.value; teken(); }
@@ -814,36 +901,61 @@ function start() {
         teken();
       }
 
+      // Alleen de gewijzigde velden, samen in één aanroep: DevOps slaat ze allemaal op, of geen.
+      function wijzigingen({ nieuw, bron, vorm }) {
+        const uit = [], veld = (naam, value) => uit.push({ op: 'add', path: `/fields/${naam}`, value });
+        if ('tekst' in nieuw) {
+          veld(VELD_TEKST, nieuw.tekst);
+          // Zonder deze regel zet DevOps Markdown om naar HTML.
+          if (vorm === 'markdown') uit.push({ op: 'add', path: `/multilineFieldsFormat/${VELD_TEKST}`, value: 'Markdown' });
+        }
+        if ('effort' in nieuw) {
+          const e = leesEffort(nieuw.effort);
+          if (e !== null) veld(inst.value.effortVeld, e);
+          else if (bron.effort !== null) uit.push({ op: 'remove', path: `/fields/${inst.value.effortVeld}` });
+        }
+        if ('sprint' in nieuw) veld('System.IterationPath', nieuw.sprint);
+        return uit;
+      }
+
       async function slaOp(overschrijf) {
         const id = detail.value.id, c = concepten.get(id);
-        if (!c || opslaanId.value) return;
+        if (!c || opslaanId.value || effortFout.value) return;
         const bijDitItem = wijziging => { if (detail.value && detail.value.id === id) detail.value = { ...detail.value, ...wijziging }; };
         const patch = rev => vraagJson(inst.value, itemUrl(id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json-patch+json' },
           body: JSON.stringify([
             { op: 'test', path: '/rev', value: rev }, // weigert als het item intussen is gewijzigd
-            { op: 'add', path: `/fields/${VELD_TEKST}`, value: c.tekst },
-            // Zonder deze regel zet DevOps Markdown om naar HTML.
-            ...(c.vorm === 'markdown' ? [{ op: 'add', path: `/multilineFieldsFormat/${VELD_TEKST}`, value: 'Markdown' }] : []),
+            ...wijzigingen(c),
           ]),
         });
         opslaanId.value = id;
-        bijDitItem({ fout: '', conflict: false });
+        bijDitItem({ fout: '', conflict: '' });
         try {
           let antwoord;
           try {
             antwoord = await patch(c.rev);
           } catch (e) {
             if (e.status !== 412 && e.status !== 409) throw e;
-            // Het item is gewijzigd. Alleen een andere Description is een conflict; een andere State bijvoorbeeld niet.
+            // Het item is gewijzigd. Het is alleen een conflict als het om een veld gaat dat jij ook hebt gewijzigd.
             const nu = await vraagJson(inst.value, itemUrl(id));
-            const zelfde = (nu.fields[VELD_TEKST] || '') === c.bron && bepaalVorm(nu) === c.vorm;
-            if (!zelfde && !overschrijf) { bijDitItem({ conflict: true }); return; }
-            if (bepaalVorm(nu) !== c.vorm) throw new ApiFout('De Description is intussen omgezet tussen HTML en Markdown. Kopieer je tekst, klik op Cancel en vernieuw de pagina.');
+            const nuBron = bronVan(nu), andereVorm = 'tekst' in c.nieuw && bepaalVorm(nu) !== c.vorm;
+            const botst = Object.keys(c.nieuw).filter(v => nuBron[v] !== c.bron[v]);
+            if (botst.length && !overschrijf) {
+              bijDitItem({ conflict: botst.map(v => ({ tekst: 'Description', effort: 'Effort', sprint: 'Sprint' })[v]).join(', ') });
+              return;
+            }
+            if (andereVorm) throw new ApiFout('De Description is intussen omgezet tussen HTML en Markdown. Kopieer je tekst, klik op Cancel en vernieuw de pagina.');
+            c.bron = nuBron;
             antwoord = await patch(nu.rev);
           }
           concepten.delete(id);
+          const oud = items.value.get(id);
+          if (oud) { // de lijst en de totalen meteen bijwerken
+            items.value = new Map(items.value).set(id, { ...naarItem(antwoord, inst.value), ouder: oud.ouder, buitenQuery: oud.buitenQuery });
+            boom.value = maakBoom(queryIds, items.value);
+          }
           if (detail.value && detail.value.id === id) {
             volgnummer++; // een lopende aanvraag voor dit item is nu verouderd
             opslaanId.value = null;
@@ -898,15 +1010,15 @@ function start() {
 
       function bewaarInstellingen() {
         try {
-          const nieuw = { ...invoer.value, devopsUrl: ontleedQueryUrl(invoer.value.queryUrl, invoer.value.devopsUrl).basis };
-          if (SESSIE && new URL(nieuw.devopsUrl).origin !== SESSIE.origin) throw new Error(`Zonder token kan alleen een query op ${SESSIE.origin}.`);
-          if (nieuw.devopsUrl !== inst.value.devopsUrl) {
+          const ingevuld = { ...invoer.value, devopsUrl: ontleedQueryUrl(invoer.value.queryUrl, invoer.value.devopsUrl).basis };
+          if (SESSIE && new URL(ingevuld.devopsUrl).origin !== SESSIE.origin) throw new Error(`Zonder token kan alleen een query op ${SESSIE.origin}.`);
+          if (ingevuld.devopsUrl !== inst.value.devopsUrl || ingevuld.effortVeld !== inst.value.effortVeld) {
             if (concepten.size) throw new Error('Er zijn nog niet-opgeslagen wijzigingen. Sla die eerst op, of klik op Cancel bij die items.');
             gekozenId.value = detail.value = nieuw.value = null;
             aangemaakt.clear();
           }
-          schrijfInstellingen(nieuw);
-          inst.value = nieuw;
+          schrijfInstellingen(ingevuld);
+          inst.value = ingevuld;
           boom.value = [];
           items.value = new Map();
           opgehaald.value = '';
@@ -923,6 +1035,7 @@ function start() {
 
       return {
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, openNieuw, maakNieuw,
+        keuzes, veldEffort, veldSprint, effortFout, sprintOpties, zet, isGroepType,
         ingesteld, bezig, fout, stand, rijen, dicht, laad, klap, kleur, link, getal,
         gekozenId, detail, concepten, gewijzigd, opslaanBezig, brontekst, voorbeeld, editor, weergave, repro,
         kies, opInvoer, wisselVoorbeeld, annuleer, slaOp, weerAfbeelding, openLink,
