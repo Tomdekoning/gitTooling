@@ -434,6 +434,8 @@ Klik de eerste keer op het tandwiel en vul in:
 
 De instellingen staan in localStorage van je browser, ook het token, en dat is daar leesbaar. Zet het vinkje uit als je het token niet wilt bewaren; dan vul je het in elk nieuw tabblad opnieuw in.
 
+**Zonder token.** Onder het tandwiel staat een snelkoppeling "Work". Sleep die naar je bladwijzerbalk (Edge of Chrome), open je query in DevOps en klik erop. De pagina opent in een nieuw tabblad, neemt de query van de pagina waar je was en gebruikt je aanmelding bij DevOps. Liever de console? Kopieer de code met de knop eronder en plak die in de console van een DevOps-pagina. Na een nieuwe versie van `work.html` sleep je de snelkoppeling opnieuw.
+
 - Klik op een rij voor de Description; klik op de titel om het item in DevOps te openen.
 - Het totaal van een feature is de som van de workitems eronder, dat van een epic de som van zijn features. Effort die op de epic of feature zelf staat, telt niet mee.
 - Alleen workitems uit de query tellen mee. Bovenliggende items die niet in de query zitten, haalt de pagina er zelf bij.

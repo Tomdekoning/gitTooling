@@ -12,6 +12,10 @@
   Alles zit in dit ene bestand: eerst de opmaak, het sjabloon en de eigen code, onderaan (niet aanpassen)
   de bibliotheken Vue, DOMPurify en marked. Er wordt dus niets van een CDN geladen; de pagina praat
   alleen met DevOps, op afbeeldingen van elders in een Description na.
+
+  Er zijn twee manieren om deze pagina te draaien:
+  - als bestand, met een token;
+  - vanaf een DevOps-pagina, met je aanmelding daar. maakSnelkoppeling() pakt deze pagina daarvoor in.
 -->
 <style>
   :root {
@@ -88,6 +92,9 @@
   dialog label.vink { font-weight: 400; }
   dialog input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; font-weight: 400; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; }
   dialog small { display: block; color: var(--zacht); margin-top: 3px; }
+  dialog .zonder { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--lijn); }
+  dialog .zonder small { margin-bottom: 8px; }
+  .sleep { display: inline-block; padding: 2px 12px; border: 1px dashed var(--accent); border-radius: 4px; text-decoration: none; cursor: grab; }
   dialog .fout { color: var(--fout); margin: 14px 0 0; }
   dialog .knoppen { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 </style>
@@ -179,12 +186,14 @@
         <input v-model.trim="invoer.devopsUrl" required placeholder="https://dev.azure.com/organisatie">
       </label>
       <small>Met de organisatie of collection erbij. Wordt ingevuld vanuit de query-url.</small>
+      <template v-if="!sessie">
       <label>Personal access token
         <input v-model.trim="invoer.token" type="password" autocomplete="off" required>
       </label>
       <small>Met alleen de scope Work Items (Read &amp; write).
         <a v-if="tokenLink" :href="tokenLink" target="_blank" rel="noopener noreferrer">Token aanmaken in DevOps</a></small>
       <label class="vink"><input type="checkbox" v-model="invoer.onthoud"> Token bewaren in localStorage (anders alleen tot je dit tabblad sluit)</label>
+      </template>
       <label>Veld voor Effort
         <input v-model.trim="invoer.effortVeld" list="effortvelden" required>
       </label>
@@ -193,6 +202,12 @@
         <option value="Microsoft.VSTS.Scheduling.StoryPoints">Agile</option>
         <option value="Microsoft.VSTS.Scheduling.Size">CMMI</option>
       </datalist>
+      <div v-if="!sessie" class="zonder">
+        <b>Liever zonder token?</b> Sleep deze snelkoppeling naar je bladwijzerbalk:
+        <a v-if="snelkoppeling" class="sleep" :href="snelkoppeling" @click.prevent>Work</a>
+        <small>Open daarna je query in DevOps en klik op de snelkoppeling. De pagina opent in een nieuw tabblad en gebruikt je aanmelding bij DevOps.</small>
+        <button type="button" @click="kopieerCode" :disabled="!snelkoppeling">Code voor de console kopiëren</button> <span role="status">{{ gekopieerd }}</span>
+      </div>
       <p v-if="invoerFout" class="fout" role="alert">{{ invoerFout }}</p>
       <div class="knoppen">
         <button type="button" @click="$refs.dialoog.close()">Cancel</button>
@@ -202,8 +217,11 @@
   </dialog>
 </div>
 
-<script>
+<script id="work-app">
 'use strict';
+// Gezet door de snelkoppeling: { origin, queryUrl }. Dan loopt alles via je aanmelding en is er geen token.
+const SESSIE = window.WORK_SESSIE || null;
+
 // ---------- Instellingen ----------
 const SLEUTEL = 'gitTooling.work';
 const API = 'api-version=7.1';
@@ -213,6 +231,10 @@ const VELD_REPRO = 'Microsoft.VSTS.TCM.ReproSteps';
 function leesInstellingen() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(SLEUTEL)) || {}; } catch { /* onleesbaar: opnieuw instellen */ }
+  if (SESSIE) {
+    // Gestart vanaf de pagina van een query: neem die.
+    try { s = { ...s, devopsUrl: ontleedQueryUrl(SESSIE.queryUrl).basis, queryUrl: SESSIE.queryUrl }; } catch { /* een andere pagina: de vorige query */ }
+  }
   return {
     queryUrl: s.queryUrl || '',
     devopsUrl: s.devopsUrl || '',
@@ -223,6 +245,7 @@ function leesInstellingen() {
 }
 
 function schrijfInstellingen(s) {
+  if (SESSIE) return localStorage.setItem(SLEUTEL, JSON.stringify({ queryUrl: s.queryUrl, devopsUrl: s.devopsUrl, effortVeld: s.effortVeld }));
   localStorage.setItem(SLEUTEL, JSON.stringify({ ...s, token: s.onthoud ? s.token : '' }));
   if (s.onthoud) sessionStorage.removeItem(SLEUTEL);
   else sessionStorage.setItem(SLEUTEL, s.token);
@@ -269,20 +292,24 @@ async function vraag(inst, url, opties = {}) {
       ...opties,
       // Zonder geldig token stuurt DevOps door naar de inlogpagina. Die doorverwijzing vangen we zelf af.
       redirect: 'manual',
-      credentials: 'omit',
+      credentials: SESSIE ? 'same-origin' : 'omit',
       cache: 'no-store',
-      headers: { ...opties.headers, Authorization: 'Basic ' + btoa(':' + inst.token) },
+      headers: { ...opties.headers, ...(SESSIE ? {} : { Authorization: 'Basic ' + btoa(':' + inst.token) }) },
     });
   } catch (e) {
     if (e.name !== 'TypeError') throw new ApiFout('Het token bevat ongeldige tekens. Plak het opnieuw.');
     throw new ApiFout('DevOps is niet bereikbaar. Controleer de url en je netwerk of VPN. Bij een eigen server kan het ook zijn dat die geen aanroepen vanuit een browser toestaat (CORS).');
   }
-  if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 203)
+  if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 203) {
+    if (SESSIE) throw new ApiFout(opties.method === 'PATCH'
+      ? 'DevOps weigert deze wijziging via je aanmelding. Kopieer je tekst en sla die op in DevOps zelf, of gebruik work.html met een token.'
+      : 'Je bent niet meer aangemeld bij DevOps. Meld je daar aan en klik op Vernieuwen.', 401);
     throw new ApiFout('DevOps accepteert het token niet. Is het verlopen, of van een andere organisatie? Vul een nieuw token in bij de instellingen.', 401);
+  }
   if (!r.ok) {
     let uitleg = '';
     try { uitleg = (await r.json()).message || ''; } catch { /* geen JSON */ }
-    const soort = { 403: 'Geen rechten. Heeft het token de scope Work Items (Read & write)?', 404: 'Niet gevonden, of je hebt er geen toegang toe.' }[r.status] || `DevOps geeft een fout (${r.status}).`;
+    const soort = { 403: SESSIE ? 'Geen rechten.' : 'Geen rechten. Heeft het token de scope Work Items (Read & write)?', 404: 'Niet gevonden, of je hebt er geen toegang toe.' }[r.status] || `DevOps geeft een fout (${r.status}).`;
     throw new ApiFout([soort, uitleg].filter(Boolean).join('\n'), r.status);
   }
   return r;
@@ -296,11 +323,8 @@ async function haalItems(inst, basis, ids) {
   for (let i = 0; i < ids.length; i += 200) blokken.push(ids.slice(i, i + 200)); // 200 is het maximum per aanroep
   const uit = [];
   for (let i = 0; i < blokken.length; i += 5) {
-    const antwoorden = await Promise.all(blokken.slice(i, i + 5).map(blok => vraagJson(inst, `${basis}/_apis/wit/workitemsbatch?${API}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: blok, fields: velden, errorPolicy: 'omit' }),
-    })));
+    const antwoorden = await Promise.all(blokken.slice(i, i + 5).map(blok => vraagJson(inst,
+      `${basis}/_apis/wit/workitems?ids=${blok}&fields=${encodeURIComponent(velden)}&errorPolicy=omit&${API}`)));
     for (const a of antwoorden) uit.push(...a.value.filter(Boolean));
   }
   return uit.map(w => {
@@ -420,14 +444,66 @@ function bepaalVorm(werkitem) {
   return /\n/.test(t) && !/<[a-z][^>]*>/i.test(t) ? 'tekst' : 'html';
 }
 
+// ---------- Snelkoppeling: deze pagina, gestart vanaf een DevOps-pagina ----------
+// Deze functie draait op de DevOps-pagina, niet hier; ze gaat als tekst mee in de snelkoppeling.
+// Ze opent een leeg tabblad. Dat hoort bij dezelfde site, dus de aanroepen gaan met je aanmelding mee.
+async function starter(pakket) {
+  const w = window.open('', '_blank');
+  if (!w) return alert('De browser blokkeert het nieuwe tabblad. Sta pop-ups toe voor deze site en probeer het opnieuw.');
+  const bytes = Uint8Array.from(atob(pakket), c => c.charCodeAt(0));
+  const { css, html, js } = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  const d = w.document;
+  d.write('<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Work: DevOps-workitems</title></head><body></body></html>');
+  d.close();
+  w.WORK_SESSIE = { origin: location.origin, queryUrl: location.href };
+  d.head.appendChild(d.createElement('style')).textContent = css;
+  d.body.innerHTML = html;
+  // DevOps staat alleen scripts toe met de nonce van de pagina; het nieuwe tabblad erft die regel.
+  const metNonce = document.querySelector('script[nonce]');
+  for (const code of js) {
+    const s = d.createElement('script');
+    if (metNonce) s.nonce = metNonce.nonce;
+    s.textContent = code;
+    d.body.append(s);
+  }
+  if (!w.Vue) d.body.textContent = 'Deze pagina staat het script niet toe. Probeer het vanaf een andere pagina van DevOps, zoals die van je query.';
+}
+
+async function maakSnelkoppeling(sjabloon) {
+  // DevOps verbiedt eval, en dat heeft Vue nodig om het sjabloon te vertalen. Dus vertalen we het hier.
+  // Vue geeft de vertaalde code niet terug, maar roept er new Function(code) mee aan: daar vangen we hem op.
+  const echt = window.Function;
+  let render = '';
+  window.Function = function (...a) { render = a[a.length - 1]; return echt(...a); };
+  try { Vue.compile(sjabloon); } finally { window.Function = echt; }
+
+  const inhoud = JSON.stringify({
+    css: document.querySelector('style').textContent,
+    html: '<div id="app"></div>',
+    js: [
+      ...[...document.querySelectorAll('script.bibliotheek')].map(s => s.textContent),
+      `window.WORK_RENDER = (function () { ${render}\n})(); window.WORK_RENDER._rc = true;`,
+      document.getElementById('work-app').textContent,
+    ],
+  });
+  const gzip = await new Response(new Blob([inhoud]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  let binair = '';
+  for (const b of new Uint8Array(gzip)) binair += String.fromCharCode(b);
+  // Een % in een javascript:-url wordt gedecodeerd, dus de code zelf gaat gecodeerd mee.
+  return 'javascript:' + encodeURIComponent(`void (${starter})('`) + btoa(binair) + encodeURIComponent("')");
+}
+
 // ---------- Pagina ----------
-document.addEventListener('DOMContentLoaded', () => {
+function start() {
   const { createApp, ref, reactive, computed, nextTick, onMounted } = Vue;
 
+  const sjabloon = document.getElementById('app').innerHTML; // voor de snelkoppeling, voordat Vue het vervangt
+
   createApp({
+    render: window.WORK_RENDER, // alleen in de snelkoppeling; anders maakt Vue het zelf uit het sjabloon
     setup() {
       const inst = ref(leesInstellingen());
-      const ingesteld = computed(() => !!(inst.value.queryUrl && inst.value.devopsUrl && inst.value.token));
+      const ingesteld = computed(() => !!(inst.value.queryUrl && inst.value.devopsUrl && (SESSIE || inst.value.token)));
       const basis = () => inst.value.devopsUrl;
 
       // --- lijst ---
@@ -620,6 +696,15 @@ document.addEventListener('DOMContentLoaded', () => {
         invoer.value = { ...inst.value };
         invoerFout.value = '';
         dialoog.value.showModal();
+        if (!SESSIE && !snelkoppeling.value) maakSnelkoppeling(sjabloon).then(code => { snelkoppeling.value = code; });
+      }
+
+      const snelkoppeling = ref(''), gekopieerd = ref('');
+      async function kopieerCode() {
+        try {
+          await navigator.clipboard.writeText(decodeURIComponent(snelkoppeling.value.replace('javascript:', '')));
+          gekopieerd.value = 'Gekopieerd';
+        } catch { gekopieerd.value = 'Kopiëren lukt niet in deze browser'; }
       }
 
       function vulDevopsUrl() {
@@ -629,6 +714,7 @@ document.addEventListener('DOMContentLoaded', () => {
       function bewaarInstellingen() {
         try {
           const nieuw = { ...invoer.value, devopsUrl: ontleedQueryUrl(invoer.value.queryUrl, invoer.value.devopsUrl).basis };
+          if (SESSIE && new URL(nieuw.devopsUrl).origin !== SESSIE.origin) throw new Error(`Zonder token kan alleen een query op ${SESSIE.origin}.`);
           if (nieuw.devopsUrl !== inst.value.devopsUrl) {
             if (concepten.size) throw new Error('Er zijn nog niet-opgeslagen wijzigingen. Sla die eerst op, of klik op Cancel bij die items.');
             gekozenId.value = detail.value = null;
@@ -652,16 +738,20 @@ document.addEventListener('DOMContentLoaded', () => {
         ingesteld, bezig, fout, stand, rijen, dicht, laad, klap, kleur, link, getal,
         gekozenId, detail, concepten, gewijzigd, opslaanBezig, brontekst, voorbeeld, editor, weergave, repro,
         kies, opInvoer, wisselVoorbeeld, annuleer, slaOp, weerAfbeelding, openLink,
+        sessie: !!SESSIE, snelkoppeling, gekopieerd, kopieerCode,
         dialoog, invoer, invoerFout, tokenLink, openInstellingen, vulDevopsUrl, bewaarInstellingen,
       };
     },
   }).mount('#app');
-});
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+else start();
 </script>
 
 <!-- Bibliotheken, ongewijzigd overgenomen van npm. Niet aanpassen. -->
 <!-- vue 3.5.48 (MIT) -->
-<script>
+<script class="bibliotheek">
 /**
 * vue v3.5.48
 * (c) 2018-present Yuxi (Evan) You and Vue contributors
@@ -678,7 +768,7 @@ document.addEventListener('DOMContentLoaded', () => {
 `,0),a()),c||i("return "),e.codegenNode?aE(e.codegenNode,n):i("null"),f&&(o(),i("}")),o(),i("}"),{ast:e,code:n.code,preamble:"",map:n.map?n.map.toJSON():void 0}}(o,s)}(e,T({},cs,t,{nodeTransforms:[cf,...ch,...t.nodeTransforms||[]],directiveTransforms:T({},cp,t.directiveTransforms||{}),transformHoist:null}))}(e,i),s=Function(l)();return s._rc=!0,cg[n]=s}return i1(cm),e.BaseTransition=nO,e.BaseTransitionPropsValidators=nI,e.Comment=iS,e.DeprecationTypes=null,e.EffectScope=ew,e.ErrorCodes={SETUP_FUNCTION:0,0:"SETUP_FUNCTION",RENDER_FUNCTION:1,1:"RENDER_FUNCTION",NATIVE_EVENT_HANDLER:5,5:"NATIVE_EVENT_HANDLER",COMPONENT_EVENT_HANDLER:6,6:"COMPONENT_EVENT_HANDLER",VNODE_HOOK:7,7:"VNODE_HOOK",DIRECTIVE_HOOK:8,8:"DIRECTIVE_HOOK",TRANSITION_HOOK:9,9:"TRANSITION_HOOK",APP_ERROR_HANDLER:10,10:"APP_ERROR_HANDLER",APP_WARN_HANDLER:11,11:"APP_WARN_HANDLER",FUNCTION_REF:12,12:"FUNCTION_REF",ASYNC_COMPONENT_LOADER:13,13:"ASYNC_COMPONENT_LOADER",SCHEDULER:14,14:"SCHEDULER",COMPONENT_UPDATE:15,15:"COMPONENT_UPDATE",APP_UNMOUNT_CLEANUP:16,16:"APP_UNMOUNT_CLEANUP"},e.ErrorTypeStrings=null,e.Fragment=ib,e.KeepAlive={name:"KeepAlive",__isKeepAlive:!0,props:{include:[String,RegExp,Array],exclude:[String,RegExp,Array],max:[String,Number]},setup(e,{slots:t}){let n=iG(),r=n.ctx,i=new Map,l=new Set,s=null,o=n.suspense,{renderer:{p:a,m:c,um:u,o:{createElement:d}}}=r,f=d("div");function h(e){rt(e),u(e,n,o,!0)}function p(e){i.forEach((t,n)=>{let r=i5(n3(t)?t.type.__asyncResolved||{}:t.type);r&&!e(r)&&g(n)})}function g(e){let t=i.get(e);!t||s&&iO(t,s)?s&&(null==s.key?s.type:s.key)===e&&(rt(s),t&&rt(t)):h(t),i.delete(e),l.delete(e)}r.activate=(e,t,n,r,i)=>{let l=e.component;c(e,t,n,0,o),a(l.vnode,e,t,n,l,o,r,e.slotScopeIds,i),r9(()=>{l.isDeactivated=!1,l.a&&Z(l.a);let t=e.props&&e.props.onVnodeMounted;t&&iW(t,l.parent,e)},o)},r.deactivate=e=>{let t=i.get(null==e.key?e.type:e.key);if(!t||t.component!==e.component)return!1;let n=e.component;return is(n.m),is(n.a),c(e,f,null,1,o),r9(()=>{n.da&&Z(n.da);let t=e.props&&e.props.onVnodeUnmounted;t&&iW(t,n.parent,e),n.isDeactivated=!0},o),!0},np(()=>[e.include,e.exclude],([e,t])=>{e&&p(t=>n5(e,t)),t&&p(e=>!n5(t,e))},{flush:"post",deep:!0});let m=null,v=()=>{if(null!=m)if(ia(n.subTree.type)){let e=()=>{let e=rn(n.subTree);e.component&&i.set(m,e)};n.subTree.suspense.pendingBranch?r9(e,n.subTree.suspense):e()}else i.set(m,rn(n.subTree))};return rs(v),ra(v),rc(()=>{i.forEach(e=>{let{subTree:t,suspense:r}=n,i=rn(t);if(e.type===i.type&&e.key===i.key){rt(i);let e=i.component.da;e&&r9(e,r);return}h(e)})}),()=>{if(m=null,!t.default)return s=null;let n=t.default(),r=n[0];if(n.length>1)return s=null,n;if(!iR(r)||!(4&r.shapeFlag)&&!(128&r.shapeFlag))return s=null,r;let o=rn(r);if(o.type===iS)return s=null,o;let a=o.type,c=i5(n3(o)?o.type.__asyncResolved||{}:a),{include:u,exclude:d,max:f}=e;if(u&&(!c||!n5(u,c))||d&&c&&n5(d,c))return o.shapeFlag&=-257,s=o,r;let h=null==o.key?a:o.key,p=i.get(h);return o.el&&(o=iD(o),128&r.shapeFlag&&(r.ssContent=o)),m=h,p?(o.el=p.el,o.component=p.component,o.transition&&n$(o,o.transition),o.shapeFlag|=512,l.delete(h),l.add(h)):(l.add(h),f&&l.size>parseInt(f,10)&&g(l.values().next().value)),o.shapeFlag|=256,s=o,ia(r.type)?r:o}}},e.ReactiveEffect=eE,e.Static=ix,e.Suspense={name:"Suspense",__isSuspense:!0,process(e,t,n,r,i,l,s,o,a,c){if(null==e)!function(e,t,n,r,i,l,s,o,a){let{p:c,o:{createElement:u}}=a,d=u("div"),f=e.suspense=ip(e,i,r,t,d,n,l,s,o,a);c(null,f.pendingBranch=e.ssContent,d,null,r,f,l,s),f.deps>0?(id(e,"onPending"),id(e,"onFallback"),c(null,e.ssFallback,t,n,r,null,l,s),iy(f,e.ssFallback)):f.resolve(!1,!0)}(t,n,r,i,l,s,o,a,c);else{let u=e.suspense;if(l&&l.deps>0&&!l.isHydrating){let n=u.parentComponent;if(n&&n.suspense===l&&n.suspenseId!==l.pendingId?l.pendingBranch&&!iO(t.ssContent,u.pendingBranch||u.activeBranch):!u.isInFallback){t.suspense=u,u.vnode=t,t.el=e.el;return}}!function(e,t,n,r,i,l,s,o,{p:a,um:c,o:{createElement:u}}){let d=t.suspense=e.suspense;d.vnode=t,t.el=e.el;let f=t.ssContent,h=t.ssFallback,{activeBranch:p,pendingBranch:g,isInFallback:m,isHydrating:v}=d;if(g)d.pendingBranch=f,iO(g,f)?(d.deps++,a(g,f,v?n:d.hiddenContainer,null,i,d,l,s,o),d.deps--,d.deps<=0?d.resolve():!m||v||d.isFallbackMountPending||(a(p,h,n,r,i,null,l,s,o),iy(d,h))):(d.pendingId=ic++,v?(d.isHydrating=!1,d.activeBranch=g):c(g,i,d),d.deps=0,im(d),d.hiddenContainer=u("div"),m?(a(null,f,d.hiddenContainer,null,i,d,l,s,o),d.deps<=0?d.resolve():d.isFallbackMountPending||(a(p,h,n,r,i,null,l,s,o),iy(d,h))):p&&iO(p,f)?(a(p,f,n,r,i,d,l,s,o),d.resolve(!0),d.pendingId=ic++,d.deps=0):(a(null,f,d.hiddenContainer,null,i,d,l,s,o),d.deps<=0&&d.resolve()));else if(p&&iO(p,f))a(p,f,n,r,i,d,l,s,o),iy(d,f);else if(id(t,"onPending"),d.pendingBranch=f,d.pendingId=ic++,a(null,f,d.hiddenContainer,null,i,d,l,s,o),d.deps<=0)d.resolve();else{let{timeout:e}=d;e>0?d.timeoutTimer=setTimeout(()=>{d.timeoutTimer=void 0,d.fallback(d.vnode.ssFallback)},e):0===e&&d.fallback(h)}}(e,t,n,r,i,s,o,a,c)}},hydrate:function(e,t,n,r,i,l,s,o,a){let c=t.suspense=ip(t,r,n,e.parentNode,document.createElement("div"),null,i,l,s,o,!0),u=a(e,c.pendingBranch=t.ssContent,n,c,l,s);return 0===c.deps&&c.resolve(!1,!0),u},normalize:function(e){let{shapeFlag:t,children:n}=e,r=32&t;e.ssContent=ig(r?n.default:n),e.ssFallback=r?ig(n.fallback):iF(iS)}},e.Teleport={name:"Teleport",__isTeleport:!0,process(e,t,n,r,i,l,s,o,a,c){let{mc:u,pc:d,pbc:f,o:{insert:h,querySelector:p,createText:g,parentNode:m}}=c,v=nb(t.props),{dynamicChildren:y}=t,b=(e,t,n)=>{16&e.shapeFlag&&u(e.children,t,n,i,l,s,o,a)},_=(e=t)=>{let n=nb(e.props),r=e.target=nx(e.props,p),l=nT(r,e,g,h);r&&("svg"!==s&&n_(r)?s="svg":"mathml"!==s&&nS(r)&&(s="mathml"),i&&i.isCE&&(i.ce._teleportTargets||(i.ce._teleportTargets=new Set)).add(r),n||(b(e,r,l),nk(e,!1)))},S=e=>{let t=()=>{if(nv.get(e)===t){if(nv.delete(e),nb(e.props)){let t=m(e.el)||n;b(e,t,e.anchor),nk(e,!0)}_(e)}};nv.set(e,t),r9(t,l)};if(null==e){let e,i=t.el=g(""),s=t.anchor=g("");if(h(i,n,r),h(s,n,r),(e=t.props)&&(e.defer||""===e.defer)||l&&l.pendingBranch)return void S(t);v&&(b(t,n,s),nk(t,!0)),_()}else{t.el=e.el;let r=t.anchor=e.anchor,u=nv.get(e);if(u){u.flags|=8,nv.delete(e),S(t);return}t.targetStart=e.targetStart;let h=t.target=e.target,g=t.targetAnchor=e.targetAnchor,m=nb(e.props),b=m?n:h,_=m?r:g;if("svg"===s||n_(h)?s="svg":("mathml"===s||nS(h))&&(s="mathml"),y?(f(e.dynamicChildren,y,b,i,l,s,o),il(e,t,!0)):a||d(e,t,b,_,i,l,s,o,!1),v)m?t.props&&e.props&&t.props.to!==e.props.to&&(t.props.to=e.props.to):nC(t,n,r,c,1);else if((t.props&&t.props.to)!==(e.props&&e.props.to)){let e=nx(t.props,p);e&&(t.target=e,nC(t,e,null,c,0))}else m&&nC(t,h,g,c,1);nk(t,v)}},remove(e,t,n,{um:r,o:{remove:i}},l){let{shapeFlag:s,children:o,anchor:a,targetStart:c,targetAnchor:u,target:d,props:f}=e,h=nb(f),p=l||!h,g=nv.get(e);if(g&&(g.flags|=8,nv.delete(e)),d&&(i(c),i(u)),l&&i(a),!g&&(h||d)&&16&s)for(let e=0;e<o.length;e++){let i=o[e];r(i,t,n,p,!!i.dynamicChildren)}},move:nC,hydrate:function(e,t,n,r,i,l,{o:{nextSibling:s,parentNode:o,querySelector:a,insert:c,createText:u}},d){function f(e,n){let r=n;for(;r;){if(r&&8===r.nodeType){if("teleport start anchor"===r.data)t.targetStart=r;else if("teleport anchor"===r.data){t.targetAnchor=r,e._lpa=t.targetAnchor&&s(t.targetAnchor);break}}r=s(r)}}function h(e,t){t.anchor=d(s(e),t,o(e),n,r,i,l)}let p=t.target=nx(t.props,a),g=nb(t.props);if(p){let a=p._lpa||p.firstChild;if(16&t.shapeFlag)if(g)f(p,a),h(e,t),t.targetAnchor||nT(p,t,u,c,o(e)===p?e:null);else{t.anchor=s(e),f(p,a);let o=!!t.targetAnchor;o||nT(p,t,u,c),d(o?a&&s(a):null,t,p,n,r,i,l,t.targetAnchor)}nk(t,g)}else g&&16&t.shapeFlag&&(h(e,t),t.targetStart=e,t.targetAnchor=s(e));return t.anchor&&s(t.anchor)}},e.Text=i_,e.TrackOpTypes={GET:"get",HAS:"has",ITERATE:"iterate"},e.Transition=lf,e.TransitionGroup=l5,e.TriggerOpTypes={SET:"set",ADD:"add",DELETE:"delete",CLEAR:"clear"},e.VueElement=l0,e.assertNumber=function(e,t){},e.callWithAsyncErrorHandling=tQ,e.callWithErrorHandling=tX,e.camelize=K,e.capitalize=G,e.cloneVNode=iD,e.compatUtils=null,e.compile=cm,e.computed=i9,e.createApp=sk,e.createBlock=iI,e.createCommentVNode=iB,e.createElementBlock=function(e,t,n,r,i,l){return iE(iL(e,t,n,r,i,l,!0))},e.createElementVNode=iL,e.createHydrationRenderer=r7,e.createPropsRestProxy=function(e,t){let n={};for(let r in e)t.includes(r)||Object.defineProperty(n,r,{enumerable:!0,get:()=>e[r]});return n},e.createRenderer=function(e){return ie(e)},e.createSSRApp=sT,e.createSlots=function(e,t){for(let n=0;n<t.length;n++){let r=t[n];if(E(r))for(let t=0;t<r.length;t++)e[r[t].name]=r[t].fn;else r&&(e[r.name]=r.key?(...e)=>{let t=r.fn(...e);return t&&(t.key=r.key),t}:r.fn)}return e},e.createStaticVNode=function(e,t){let n=iF(ix,null,e);return n.staticCount=t,n},e.createTextVNode=iV,e.createVNode=iF,e.customRef=tj,e.defineAsyncComponent=function(e){let t;P(e)&&(e={loader:e});let{loader:n,loadingComponent:r,errorComponent:i,delay:l=200,hydrate:s,timeout:o,suspensible:a=!0,onError:c}=e,u=null,d=0,f=()=>{let e;return u||(e=u=n().catch(e=>{if(e=e instanceof Error?e:Error(String(e)),c)return new Promise((t,n)=>{c(e,()=>t((d++,u=null,f())),()=>n(e),d+1)});throw e}).then(n=>e!==u&&u?u:(n&&(n.__esModule||"Module"===n[Symbol.toStringTag])&&(n=n.default),t=n,n)))};return nB({name:"AsyncComponentWrapper",__asyncLoader:f,__asyncHydrate(e,n,r){let i=e.isConnected,l=!1;(n.bu||(n.bu=[])).push(()=>l=!0);let o=()=>{l||e.parentNode&&(!i||e.isConnected)&&r()},a=s?()=>{let t=s(o,t=>(function(e,t){if(nG(e)&&"["===e.data){let n=1,r=e.nextSibling;for(;r;){if(1===r.nodeType){if(!1===t(r))break}else if(nG(r))if("]"===r.data){if(0==--n)break}else"["===r.data&&n++;r=r.nextSibling}}else t(e)})(e,t));t&&(n.bum||(n.bum=[])).push(t)}:o;t?a():f().then(()=>!n.isUnmounted&&a())},get __asyncResolved(){return t},setup(){let e,n,s=iJ;if(nU(s),t)return()=>n4(t,s);let c=e=>{u=null,tZ(e,s,13,!i,!0)};if(a&&s.suspense)return f().then(e=>()=>n4(e,s)).catch(e=>(c(e),()=>i?iF(i,{error:e}):null));let d=tM(!1),h=tM(),p=tM(!!l);return eN(()=>{null!=e&&clearTimeout(e),null!=n&&clearTimeout(n)}),l&&(n=setTimeout(()=>{s.isUnmounted||(p.value=!1)},l)),null!=o&&(e=setTimeout(()=>{if(!s.isUnmounted&&!d.value&&!h.value){let e=Error(`Async component timed out after ${o}ms.`);c(e),h.value=e}},o)),f().then(()=>{!s.isUnmounted&&(d.value=!0,s.parent&&n8(s.parent.vnode)&&s.parent.update())}).catch(e=>{if(s.isUnmounted){u=null;return}c(e),h.value=e}),()=>d.value&&t?n4(t,s):h.value&&i?iF(i,{error:h.value}):r&&!p.value?n4(r,s):void 0}})},e.defineComponent=nB,e.defineCustomElement=lZ,e.defineEmits=function(){return null},e.defineExpose=function(e){},e.defineModel=function(){},e.defineOptions=function(e){},e.defineProps=function(){return null},e.defineSSRCustomElement=(e,t)=>lZ(e,t,sT),e.defineSlots=function(){return null},e.devtools=void 0,e.effect=function(e,t){e.effect instanceof eE&&(e=e.effect.fn);let n=new eE(e);t&&T(n,t);try{n.run()}catch(e){throw n.stop(),e}let r=n.run.bind(n);return r.effect=n,r},e.effectScope=function(e){return new ew(e)},e.getCurrentInstance=iG,e.getCurrentScope=function(){return l},e.getCurrentWatcher=function(){return m},e.getTransitionRawChildren=nD,e.guardReactiveProps=i$,e.h=i7,e.handleError=tZ,e.hasInjectionContext=function(){return!!(iG()||rD)},e.hydrate=(...e)=>{sx().hydrate(...e)},e.hydrateOnIdle=(e=1e4)=>t=>{let n=n2(t,{timeout:e});return()=>n6(n)},e.hydrateOnInteraction=(e=[])=>(t,n)=>{M(e)&&(e=[e]);let r=!1,i=e=>{r||(r=!0,l(),t(),e.target.dispatchEvent(new e.constructor(e.type,e)))},l=()=>{n(t=>{for(let n of e)t.removeEventListener(n,i)})};return n(t=>{for(let n of e)t.addEventListener(n,i,{once:!0})}),l},e.hydrateOnMediaQuery=e=>t=>{if(e){let n=matchMedia(e);if(!n.matches)return n.addEventListener("change",t,{once:!0}),()=>n.removeEventListener("change",t);t()}},e.hydrateOnVisible=e=>(t,n)=>{let r=new IntersectionObserver(e=>{for(let n of e)if(n.isIntersecting){r.disconnect(),t();break}},e),i=e=>{if(function(e){let{top:t,left:n,bottom:r,right:i}=e.getBoundingClientRect(),{innerHeight:l,innerWidth:s}=window;return(t>0&&t<l||r>0&&r<l)&&(n>0&&n<s||i>0&&i<s)}(e))return t(),r.disconnect(),!1;if("contents"===getComputedStyle(e).display){for(let t=0;t<e.children.length;t++)if(!1===i(e.children[t]))return!1}r.observe(e)};return n(e=>{if(e instanceof Element)return i(e)}),()=>r.disconnect()},e.initCustomFormatter=function(){},e.initDirectivesForSSR=S,e.inject=nd,e.isMemoSame=le,e.isProxy=tA,e.isReactive=tT,e.isReadonly=tw,e.isRef=tP,e.isRuntimeOnly=()=>!d,e.isShallow=tN,e.isVNode=iR,e.markRaw=tI,e.mergeDefaults=function(e,t){let n=rT(e);for(let e in t){if(e.startsWith("__skip"))continue;let r=n[e];r?E(r)||P(r)?r=n[e]={type:r,default:t[e]}:r.default=t[e]:null===r&&(r=n[e]={default:t[e]}),r&&t[`__skip_${e}`]&&(r.skipFactory=!0)}return n},e.mergeModels=function(e,t){return e&&t?E(e)&&E(t)?e.concat(t):T({},rT(e),rT(t)):e||t},e.mergeProps=iq,e.nextTick=t8,e.nodeOps=ls,e.normalizeClass=ec,e.normalizeProps=function(e){if(!e)return null;let{class:t,style:n}=e;return t&&!M(t)&&(e.class=ec(t)),n&&(e.style=ei(n)),e},e.normalizeStyle=ei,e.onActivated=n9,e.onBeforeMount=rl,e.onBeforeUnmount=rc,e.onBeforeUpdate=ro,e.onDeactivated=n7,e.onErrorCaptured=rp,e.onMounted=rs,e.onRenderTracked=rh,e.onRenderTriggered=rf,e.onScopeDispose=eN,e.onServerPrefetch=rd,e.onUnmounted=ru,e.onUpdated=ra,e.onWatcherCleanup=tJ,e.openBlock=iT,e.patchProp=lX,e.popScopeId=function(){ns=null},e.provide=nu,e.proxyRefs=tB,e.pushScopeId=function(e){ns=e},e.queuePostFlushCb=t7,e.reactive=tS,e.readonly=tC,e.ref=tM,e.registerRuntimeCompiler=i1,e.render=sC,e.renderList=function(e,t,n,r){let i,l=n&&n[r],s=E(e);if(s||M(e)){let n=s&&tT(e),r=!1,o=!1;n&&(r=!tN(e),o=tw(e),e=eY(e)),i=Array(e.length);for(let n=0,s=e.length;n<s;n++)i[n]=t(r?o?tO(tR(e[n])):tR(e[n]):e[n],n,void 0,l&&l[n])}else if("number"==typeof e)if(!Number.isInteger(e)||e<0)i=[];else{i=Array(e);for(let n=0;n<e;n++)i[n]=t(n+1,n,void 0,l&&l[n])}else if(F(e))if(e[Symbol.iterator])i=Array.from(e,(e,n)=>t(e,n,void 0,l&&l[n]));else{let n=Object.keys(e);i=Array(n.length);for(let r=0,s=n.length;r<s;r++){let s=n[r];i[r]=t(e[s],s,r,l&&l[r])}}else i=[];return n&&(n[r]=i),i},e.renderSlot=function(e,t,n,r,i,l){let s;if(null==n&&(n={}),nl.ce||nl.parent&&n3(nl.parent)&&nl.parent.ce){let e=null!=l&&null==n.key?T({},n,{key:l}):n,i=Object.keys(e).length>0;return"default"!==t&&(e.name=t),iT(),iI(ib,null,[iF("slot",e,r&&r())],i?-2:64)}let o=e[t];o&&o._c&&(o._d=!1);let a=iC.length;iT();try{let i=o&&function e(t){return t.some(t=>!iR(t)||t.type!==iS&&(t.type!==ib||!!e(t.children)))?t:null}(o(n)),a=n.key||l||i&&i.key;s=iI(ib,{key:(a&&!L(a)?a:`_${t}`)+(!i&&r?"_fb":"")},i||(r?r():[]),i&&1===e._?64:-2)}catch(e){for(let e=iC.length;e>a;e--)iw();throw e}finally{o&&o._c&&(o._d=!0)}return!i&&s.scopeId&&(s.slotScopeIds=[s.scopeId+"-s"]),s},e.resolveComponent=function(e,t){return rv(rg,e,!0,t)||e},e.resolveDirective=function(e){return rv("directives",e)},e.resolveDynamicComponent=function(e){return M(e)?rv(rg,e,!1)||e:e||rm},e.resolveFilter=null,e.resolveTransitionHooks=nM,e.setBlockTracking=iA,e.setDevtoolsHook=S,e.setTransitionHooks=n$,e.shallowReactive=tx,e.shallowReadonly=function(e){return tk(e,!0,tc,tm,t_)},e.shallowRef=tL,e.ssrContextKey=nf,e.ssrUtils=null,e.stop=function(e){e.effect.stop()},e.toDisplayString=eC,e.toHandlerKey=X,e.toHandlers=function(e,t){let n={};for(let r in e)n[t&&/[A-Z]/.test(r)?`on:${r}`:X(r)]=e[r];return n},e.toRaw=tE,e.toRef=function(e,t,n){if(tP(e))return e;if(P(e))return new tq(e);if(!F(e)||!(arguments.length>1))return tM(e);return new tH(e,t,n)},e.toRefs=function(e){let t=E(e)?Array(e.length):{};for(let n in e)t[n]=new tH(e,n,void 0);return t},e.toValue=function(e){return P(e)?e():tD(e)},e.transformVNodeArgs=function(e){},e.triggerRef=function(e){e.dep&&e.dep.trigger()},e.unref=tD,e.useAttrs=function(){return rk().attrs},e.useCssModule=function(){return b},e.useCssVars=function(e){let t=iG();if(!t)return;let n=(n=e(t.proxy))=>{Array.from(document.querySelectorAll(`[data-v-owner="${t.uid}"]`)).forEach(e=>lP(e,n))},r={uid:String(t.uid),update:n};eN(()=>r.update=void 0),t.ut=(e,t)=>{e&&(e[lE]=[t,r],lR(e),lI(e)),n()};let i=()=>{let r=e(t.proxy);t.ce?lP(t.ce,r):function e(t,n){if(128&t.shapeFlag){let r=t.suspense;t=r.activeBranch,r.pendingBranch&&!r.isHydrating&&r.effects.push(()=>{e(r.activeBranch,n)})}for(;t.component;)t=t.component.subTree;if(1&t.shapeFlag&&t.el)lP(t.el,n);else if(t.type===ib)t.children.forEach(t=>e(t,n));else if(t.type===ix){let{el:e,anchor:r}=t;for(;e&&(lP(e,n),e!==r);)e=e.nextSibling}}(t.subTree,r),n(r)};ro(()=>{t7(i)}),rs(()=>{np(i,S,{flush:"post"});let e=new MutationObserver(i);e.observe(t.subTree.el.parentNode,{childList:!0}),ru(()=>e.disconnect())})},e.useHost=l1,e.useId=function(){let e=iG();return e?(e.appContext.config.idPrefix||"v")+"-"+e.ids[0]+e.ids[1]++:""},e.useModel=function(e,t,n=b){let r=iG(),i=K(t),l=J(t),s=rV(e,i),o=tj((s,o)=>{let a,c,u=b;return nh(()=>{let t=e[i];Q(a,t)&&(a=t,o())}),{get:()=>(s(),n.get?n.get(a):a),set(e){let s=n.set?n.set(e):e;if(!Q(s,a)&&!(u!==b&&Q(e,u)))return;let d=r.vnode.props,f=!!(d&&(t in d||i in d||l in d)&&(`onUpdate:${t}`in d||`onUpdate:${i}`in d||`onUpdate:${l}`in d));f||(a=e,o()),r.emit(`update:${t}`,s),Q(e,u)&&(Q(e,s)&&!Q(s,c)||f&&u!==b&&!Q(s,a))&&o(),u=e,c=s}}});return o[Symbol.iterator]=()=>{let e=0;return{next:()=>e<2?{value:e++?s||b:o,done:!1}:{done:!0}}},o},e.useSSRContext=()=>{},e.useShadowRoot=function(){let e=l1();return e&&e.shadowRoot},e.useSlots=function(){return rk().slots},e.useTemplateRef=function(e){let t=iG(),n=tL(null);return t&&Object.defineProperty(t.refs===b?t.refs={}:t.refs,e,{enumerable:!0,get:()=>n.value,set:e=>n.value=e}),n},e.useTransitionState=nA,e.vModelCheckbox=sc,e.vModelDynamic={created(e,t,n){sm(e,t,n,null,"created")},mounted(e,t,n){sm(e,t,n,null,"mounted")},beforeUpdate(e,t,n,r){sm(e,t,n,r,"beforeUpdate")},updated(e,t,n,r){sm(e,t,n,r,"updated")}},e.vModelRadio=sd,e.vModelSelect=sf,e.vModelText=sa,e.vShow={name:"show",beforeMount(e,{value:t},n){e[lT]=function(e,{props:t}){let n=e.style.display,r=t&&t.style;return"none"===n&&r&&(lL(h||(h=document.createElement("div")),null,r),n=h.style.display,h.style.cssText=""),"none"===n?"":n}(e,n);let{transition:r}=n;r&&t?r.beforeEnter(e):lN(e,t)},mounted(e,{value:t},{transition:n}){n&&t&&n.enter(e)},updated(e,{value:t,oldValue:n},{transition:r}){!t!=!n&&(r?t?(r.beforeEnter(e),lN(e,!0),r.enter(e)):r.leave(e,()=>{lN(e,!1)}):lN(e,t))},beforeUnmount(e,{value:t}){lN(e,t)}},e.version=lt,e.warn=S,e.watch=function(e,t,n){return np(e,t,n)},e.watchEffect=function(e,t){return np(e,null,t)},e.watchPostEffect=function(e,t){return np(e,null,{flush:"post"})},e.watchSyncEffect=nh,e.withAsyncContext=function(e){let t=iG(),n=iY,r=e();iQ(),n&&u(!1);let i=()=>{iX(t),n&&u(!0)},l=()=>{iG()!==t&&t.scope.off(),iQ(),n&&u(!1)};return $(r)&&(r=r.catch(e=>{throw i(),Promise.resolve().then(()=>Promise.resolve().then(l)),e})),[r,()=>{i(),Promise.resolve().then(l)}]},e.withCtx=na,e.withDefaults=function(e,t){return null},e.withDirectives=function(e,t){if(null===nl)return e;let n=i8(nl),r=e.dirs||(e.dirs=[]);for(let e=0;e<t.length;e++){let i=t[e],l=i[0],s=i[1],o=i[2],a=void 0===i[3]?b:i[3];l&&(P(l)&&(l={mounted:l,updated:l}),l.deep&&tG(s),r.push({dir:l,instance:n,value:s,oldValue:void 0,arg:o,modifiers:a}))}return e},e.withKeys=(e,t)=>{let n=e._withKeys||(e._withKeys={}),r=t.join("."),i=n[r];if(i)return i;let l=t.some(e=>"left"===e||"right"===e);return n[r]=n=>{if(!("key"in n))return l?e(n):void 0;let r=J(n.key);if(t.some(e=>e===r||sb[e]===r))return e(n)}},e.withMemo=function(e,t,n,r){let i=n[r];if(i&&le(i,e))return i;let l=t();return l.memo=e.slice(),l.cacheIndex=r,n[r]=l},e.withModifiers=(e,t)=>{if(!e)return e;let n=e._withMods||(e._withMods={}),r=t.join(".");return n[r]||(n[r]=(n,...r)=>{for(let e=0;e<t.length;e++){let r=sy[t[e]];if(r&&r(n,t))return}return e(n,...r)})},e.withScopeId=e=>na,e}({});
 </script>
 <!-- dompurify 3.5.2 (Apache-2.0 / MPL-2.0) -->
-<script>
+<script class="bibliotheek">
 /*! @license DOMPurify 3.5.2 | (c) Cure53 and other contributors | Released under the Apache license 2.0 and Mozilla Public License 2.0 | github.com/cure53/DOMPurify/blob/3.5.2/LICENSE */
 (function(e,t){typeof exports==`object`&&typeof module<`u`?module.exports=t():typeof define==`function`&&define.amd?define([],t):(e=typeof globalThis<`u`?globalThis:e||self,e.DOMPurify=t())})(this,function(){"use strict";function e(e,t){this.v=e,this.k=t}function t(e,t){(t==null||t>e.length)&&(t=e.length);for(var n=0,r=Array(t);n<t;n++)r[n]=e[n];return r}function n(e,t){var n=e==null?null:typeof Symbol<`u`&&e[Symbol.iterator]||e[`@@iterator`];if(Array.isArray(e)&&(n==null||n===(typeof Symbol<`u`&&[][Symbol.iterator])||n===[][`@@iterator`]))return e;if(n!=null){var r,i,a,o,s=[],c=!0,l=!1;try{if(a=(n=n.call(e)).next,t===0){if(Object(n)!==n)return;c=!1}else for(;!(c=(r=a.call(n)).done)&&(s.push(r.value),s.length!==t);c=!0);}catch(e){l=!0,i=e}finally{try{if(!c&&(o=n.return)!=null&&(o=o.call(n),Object(o)!==o))return}finally{if(l)throw i}}return s}}
 /*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */
@@ -687,7 +777,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 `+p),no(p)};return t.sanitize=function(e){let n=arguments.length>1&&arguments[1]!==void 0?arguments[1]:{},r=ed,i=R,a=z,o=t.removed,s=G;ed=null;try{return um(e,n)}finally{ed=r,G=s,r&&(oc||rd(r),R=i,z=a,t.removed=o)}},t.setConfig=function(){let e=arguments.length>0&&arguments[0]!==void 0?arguments[0]:{};rd(e),oc=!0,sc=R,cc=z},t.clearConfig=function(){du=null,oc=!1,sc=null,cc=null,F=sa,I=``},t.isValidAttribute=function(e,t,n){du||rd({});let r=Y(e),i=Y(t);return typeof n==`string`&&(rm(t,n)||!ac&&O(ii,n))?!1:up(r,i,n)},t.addHook=function(e,t){typeof t==`function`&&E(L,e)&&_(L[e],t)},t.removeHook=function(e,t){if(E(L,e)){if(t!==void 0){let n=te(L[e],t);return n===-1?void 0:ie(L[e],n,1)[0]}return ne(L[e])}},t.removeHooks=function(e){E(L,e)&&(L[e]=[])},t.removeAllHooks=function(){L=ta()},t}return ra()});
 </script>
 <!-- marked 18.4.5 (MIT) -->
-<script>
+<script class="bibliotheek">
 /**
  * marked v18.4.5 - a markdown parser
  * Copyright (c) 2018-2026, MarkedJS. (MIT License)
