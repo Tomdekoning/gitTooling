@@ -161,12 +161,9 @@
   .ganttkop .label { background: var(--achter); }
   .label a { flex: none; width: 74px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .label a:not(:hover) { text-decoration: none; }
-  /* Zonder effort of sprint: de hele rij lichtrood, met vaste tekstkleuren zodat het ook in een donker thema leesbaar is. */
-  .ganttrij.mist, .ganttrij.mist .label { background: #fbc4c4; }
-  .ganttrij.mist .label a { color: #0b4a8f; }
-  .ganttrij.mist .label .titel { color: #5c3a3a; }
-  .ganttrij.mist .blok.geen { color: #5c1a1a; border-color: #a33; }
-  .blok.zonder { grid-column: 2 / -1; justify-self: start; color: #5c1a1a; background: none; border: 1px dashed #a33; }
+  /* Zonder effort of sprint: een doorschijnend rood over de hele rij. Gemengd met het vlak, want de titelkolom moet dekken bij het scrollen. */
+  .ganttrij.mist, .ganttrij.mist .label { background: color-mix(in srgb, #e5484d 12%, var(--vlak)); }
+  .blok.zonder { grid-column: 2 / -1; justify-self: start; color: var(--tekst); background: none; border: 1px dashed var(--zacht); }
   .label .titel { color: var(--zacht); overflow: hidden; text-overflow: ellipsis; }
   .legenda { gap: 12px; font-size: 12px; color: var(--zacht); }
   .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
@@ -967,7 +964,7 @@ function start() {
       const tab = ref('Work'), alleSprints = ref([]);
       const gantt = computed(() => maakGantt(metWerk.value, alleSprints.value, inst.value.kwartalen, teamAan, teamNaam));
       const kwartaalTekst = computed(() => ([...inst.value.kwartalen].sort().map(q => 'Q' + q).join(', ') || 'geen kwartaal') + ' ' + GANTT_JAAR);
-      const legenda = [{ kleur: LICHTGROEN, tekst: 't/m 3' }, { kleur: DONKERGROEN, tekst: 't/m 8' }, { kleur: LICHTROOD, tekst: 'meer dan 8' }, { kleur: '#fbc4c4', tekst: 'rij zonder effort of sprint' }];
+      const legenda = [{ kleur: LICHTGROEN, tekst: 't/m 3' }, { kleur: DONKERGROEN, tekst: 't/m 8' }, { kleur: LICHTROOD, tekst: 'meer dan 8' }, { kleur: 'color-mix(in srgb, #e5484d 12%, var(--vlak))', tekst: 'rij zonder effort of sprint' }];
 
       function kiesTab(t) {
         tab.value = t;
