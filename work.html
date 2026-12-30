@@ -153,20 +153,26 @@
   .extra h3 { font-size: 14px; margin: 0 0 8px; }
 
   .gantt { min-height: 0; overflow: auto; background: var(--vlak); }
-  .vel { min-width: calc(600px + var(--n) * 96px); }
+  .vel { min-width: calc(640px + var(--n) * 96px); }
   .ganttkop { position: sticky; top: 0; z-index: 2; background: var(--achter); border-bottom: 1px solid var(--lijn); }
-  .ganttrij { display: grid; grid-template-columns: 600px repeat(var(--n), minmax(96px, 1fr)); align-items: center; min-height: 30px; border-bottom: 1px solid var(--lijn); }
+  .ganttrij { display: grid; grid-template-columns: 640px repeat(var(--n), minmax(96px, 1fr)); align-items: center; min-height: 30px; border-bottom: 1px solid var(--lijn); }
   .ganttrij > * { grid-row: 1; }
   .ganttrij .label { grid-column: 1; position: sticky; left: 0; z-index: 1; align-self: stretch; display: flex; align-items: center; padding: 0 12px 0 20px; background: var(--vlak); border-right: 1px solid var(--lijn); white-space: nowrap; overflow: hidden; }
   .ganttkop .label { background: var(--achter); }
-  .label a { flex: none; width: 74px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .label a:not(:hover) { text-decoration: none; }
   /* Zonder effort of sprint: een doorschijnend rood over de hele rij. Gemengd met het vlak, want de titelkolom moet dekken bij het scrollen. */
   .ganttrij.mist, .ganttrij.mist .label { background: color-mix(in srgb, #e5484d 12%, var(--vlak)); }
   .blok.zonder { grid-column: 2 / -1; justify-self: start; color: var(--tekst); background: none; border: 1px dashed var(--zacht); }
   /* In een sprint zonder teamcode: alleen het id rood. */
-  .ganttrij.teamloos .label a { align-self: stretch; display: flex; align-items: center; width: 86px; margin: 0 8px 0 -20px; padding-left: 20px; background: #d32f2f; color: #fff; }
-  .label .titel { color: var(--zacht); overflow: hidden; text-overflow: ellipsis; }
+  .ganttrij.teamloos .label a { background: #d32f2f; color: #fff; }
+  .ganttrij.epic { font-weight: 600; }
+  .ganttrij.epic, .ganttrij.epic .label { background: var(--achter); }
+  .ganttrij.buiten .titel { font-style: italic; }
+  .totalen .label button { margin-left: auto; padding: 2px 10px; font-weight: 400; }
+  .blok.elders { font-weight: 400; color: var(--zacht); border-color: transparent; }
+  .epiceffort { text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+  /* Het einde van een epic: de rechterkant van de laatste sprint met werk. */
+  .einde { justify-self: end; align-self: stretch; width: 5px; background: #39ff5a; box-shadow: 0 0 0 1px rgb(0 90 30 / .45); }
+  .einde.later { width: auto; padding-right: 4px; background: none; box-shadow: none; color: var(--zacht); align-self: center; }
   .legenda { gap: 12px; font-size: 12px; color: var(--zacht); }
   .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
   .sprint { padding: 6px 4px; text-align: center; font-weight: 600; overflow-wrap: anywhere; }
@@ -176,7 +182,7 @@
   .totaal { text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
   .zwaarte { grid-column: 2 / -1; align-self: stretch; }
   .baan { grid-column: 2 / -1; align-self: stretch; background: linear-gradient(90deg, var(--lijn) 1px, transparent 1px) 0 0 / calc(100% / var(--n)) 100%; }
-  .buitenkwartaal { margin: 0; padding: 6px 20px; position: sticky; left: 0; width: max-content; font-size: 12px; color: var(--zacht); }
+  .geenkolommen { margin: 0; padding: 6px 20px; position: sticky; left: 0; width: max-content; font-size: 12px; color: var(--zacht); }
   .blok { margin: 3px 4px; padding: 1px 8px; border: 0; font-weight: 600; font-variant-numeric: tabular-nums; color: #16311f; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 72%, #fff)); }
   .blok.donker { color: #fff; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 85%, #fff)); }
   .blok.geen { color: var(--zacht); background: none; border: 1px dashed var(--zacht); }
@@ -227,7 +233,7 @@
   <div><div v-if="fout" class="melding" role="alert">{{ fout }}</div></div>
 
   <section v-if="tab === 'Gantt'" class="gantt" aria-label="Gantt">
-    <div v-if="!gantt.rijen.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : 'Geen workitems in ' + kwartaalTekst + '. Kies andere kwartalen of teams in de instellingen, of controleer of de sprints in DevOps een begin- en einddatum hebben.' }}</div>
+    <div v-if="!rijen.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : 'De query geeft geen workitems.' }}</div>
     <div v-else class="vel" :style="{ '--n': gantt.kolommen.length || 1 }">
       <div class="ganttkop">
         <div class="ganttrij">
@@ -235,18 +241,31 @@
           <div v-for="(k, i) in gantt.kolommen" :key="k.pad" class="sprint" :class="{ nu: k.nu }" :style="{ gridColumn: i + 2 }" :title="k.pad">{{ k.kop }}<small v-if="k.team" class="team">{{ k.team }}</small><small>{{ k.nu ? 'huidig, ' : '' }}{{ k.periode }}</small></div>
         </div>
         <div class="ganttrij totalen">
-          <div class="label">Totaal effort per sprint, {{ kwartaalTekst }}</div>
+          <div class="label">Totaal effort per sprint, {{ kwartaalTekst }}<button type="button" @click="klapAlles">{{ allesDicht ? 'Expand all' : 'Collapse all' }}</button></div>
           <div v-if="gantt.verloop" class="zwaarte" :style="{ background: gantt.verloop }"></div>
           <div v-for="(k, i) in gantt.kolommen" :key="k.pad" class="totaal" :style="{ gridColumn: i + 2 }">{{ getal(k.totaal) }}</div>
         </div>
       </div>
-      <p v-if="gantt.buiten" class="buitenkwartaal">{{ gantt.buiten === 1 ? '1 workitem staat' : gantt.buiten + ' workitems staan' }} niet in een sprint van de gekozen teams in {{ kwartaalTekst }}.</p>
-      <div v-for="r in gantt.rijen" :key="r.item.id" class="ganttrij" :class="{ mist: r.mist, teamloos: r.kolom === TEAMLOOS }">
-        <div class="label"><a :href="link(r.item)" target="_blank" rel="noopener noreferrer" title="Openen in DevOps">{{ r.item.id }}</a><span class="titel" :title="r.item.titel">{{ kort(r.item.titel) }}</span></div>
+      <p v-if="!gantt.kolommen.length" class="geenkolommen">Geen sprints van de gekozen teams in {{ kwartaalTekst }}. Kies andere kwartalen of teams in de instellingen, of controleer of de sprints in DevOps een begin- en einddatum hebben.</p>
+      <div v-for="{ r, c } in ganttRijen" :key="r.sleutel" class="ganttrij" :class="{ epic: r.diepte === 0, mist: c.mist, teamloos: c.kolom === TEAMLOOS, buiten: r.item && r.item.buitenQuery }">
+        <div class="label naam" :style="{ paddingLeft: 8 + r.diepte * 24 + 'px' }">
+          <button class="uitklap" :style="{ visibility: r.kinderen.length ? 'visible' : 'hidden' }" @click="klap(r.sleutel)"
+                  :aria-expanded="!dicht.has(r.sleutel)" :aria-label="dicht.has(r.sleutel) ? 'Uitklappen' : 'Inklappen'">{{ dicht.has(r.sleutel) ? '▸' : '▾' }}</button>
+          <a v-if="r.item" :href="link(r.item)" :style="{ '--kleur': kleur(r.item.type) }" target="_blank" rel="noopener noreferrer" :title="r.item.type + ' ' + r.item.id + ' openen in DevOps'">{{ r.item.id }}</a>
+          <span class="titel" :title="r.item ? r.item.titel : ''">{{ r.item ? kort(r.item.titel) : r.titel }}</span>
+        </div>
+        <div v-if="c.verloop" class="zwaarte" :style="{ background: c.verloop }"></div>
         <div class="baan"></div>
-        <button v-if="r.kolom < 0" class="blok zonder" @click="naarWork(r.item.id)" :title="r.item.titel + '\nKlik om te openen in Work'">{{ r.kolom === TEAMLOOS ? 'Geen teamcode: ' + r.item.sprint : 'Geen sprint' }}, {{ r.item.effort === null ? 'geen effort' : 'effort ' + (getal(r.item.effort) || 0) }}</button>
-        <button v-else class="blok" :class="{ donker: r.kleur === DONKERGROEN, geen: r.item.effort === null }" :style="{ gridColumn: r.kolom + 2, '--blok': r.kleur }" @click="naarWork(r.item.id)"
-                :title="r.item.titel + '\nEffort: ' + (getal(r.item.effort) || 'niet ingevuld') + '\nKlik om te openen in Work'">{{ getal(r.item.effort) || '–' }}</button>
+        <template v-if="c.perSprint">
+          <template v-for="(n, i) in c.perSprint" :key="i"><span v-if="n" class="epiceffort" :style="{ gridColumn: i + 2 }">{{ getal(n) }}</span></template>
+          <span v-if="c.eind >= 0" class="einde" :style="{ gridColumn: c.eind + 2 }" title="Einde: hierna heeft deze epic geen werk meer"></span>
+          <span v-else-if="c.later" class="einde later" :style="{ gridColumn: gantt.kolommen.length + 1 }" :title="'Deze epic loopt door t/m ' + c.later">»</span>
+        </template>
+        <template v-else-if="r.item && !r.isGroep && !c.stil">
+          <button v-if="c.kolom < 0" class="blok zonder" :class="{ elders: c.kolom === ELDERS }" @click="naarWork(r.item.id)" :title="r.item.titel + '\nKlik om te openen in Work'">{{ c.kolom === ELDERS ? sprintTekst(r.item.sprintPad) : c.kolom === TEAMLOOS ? 'Geen teamcode: ' + r.item.sprint : 'Geen sprint' }}, {{ r.item.effort === null ? 'geen effort' : 'effort ' + (getal(r.item.effort) || 0) }}</button>
+          <button v-else class="blok" :class="{ donker: c.kleur === DONKERGROEN, geen: r.item.effort === null }" :style="{ gridColumn: c.kolom + 2, '--blok': c.kleur }" @click="naarWork(r.item.id)"
+                  :title="r.item.titel + '\nEffort: ' + (getal(r.item.effort) || 'niet ingevuld') + '\nKlik om te openen in Work'">{{ getal(r.item.effort) || '–' }}</button>
+        </template>
       </div>
     </div>
   </section>
@@ -723,32 +742,51 @@ function inKwartalen(s, kwartalen) {
   return !!q && s.pad.includes(String(GANTT_JAAR)) && kwartalen.includes(Number(q[1]));
 }
 
-const GEEN_SPRINT = -1, TEAMLOOS = -2; // in plaats van het nummer van een kolom
+const GEEN_SPRINT = -1, TEAMLOOS = -2, ELDERS = -3; // in plaats van het nummer van een kolom
 
-// Rijen: de workitems, op volgorde van sprint; bovenaan zonder sprint, onderaan in een sprint zonder teamcode.
-// Kolommen: de sprints in de gekozen kwartalen.
+// Eén verloop over de sprints: hoe meer effort, hoe voller. Een kolom van een team dat niet meedoet in de epic
+// telt niet als dal, want sprints van verschillende teams staan om en om.
+function epicVerloop(perSprint, kolommen) {
+  const teams = new Set(kolommen.filter((k, i) => perSprint[i]).map(k => k.code));
+  const mee = kolommen.map((k, i) => i).filter(i => teams.has(kolommen[i].code));
+  if (!mee.length) return '';
+  const op = i => (i / kolommen.length * 100).toFixed(2) + '%', hoogste = Math.max(...perSprint);
+  const punten = mee.map(i => `${doorschijnend('#2f7df6', Math.round(70 * perSprint[i] / hoogste))} ${op(i + 0.5)}`);
+  return `linear-gradient(90deg, transparent ${op(mee[0])}, ${punten.join(', ')}, transparent ${op(mee.at(-1) + 1)})`;
+}
+
+// Kolommen: de sprints in de gekozen kwartalen. Cellen: per rij uit de lijst van Work wat er in de tijdlijn staat.
 function maakGantt(alleRijen, sprints, kwartalen, teamAan, teamNaam, druk) {
-  // Epics en features niet; een taak onder een pbi alleen als die zelf effort heeft.
-  const alle = alleRijen.filter(r => r.item && !r.isGroep && (r.item.effort !== null || !r.onderWerk)).map(r => r.item);
-  // Alleen sprints van een aangevinkt team. Wat in een sprint zonder teamcode staat, komt onderaan.
+  const werk = alleRijen.filter(r => r.item && !r.isGroep);
+  // Alleen sprints van een aangevinkt team. Wat in een sprint zonder teamcode staat, krijgt een rood id.
   // Gebruikt geen enkele sprint een teamcode, dan staan de gebruikte er met hun buren.
   const inPeriode = sprints.filter(s => inKwartalen(s, kwartalen)).map(s => ({ ...s, ...ontleedSprint(s.pad) }));
   const metTeams = sprints.some(s => ontleedSprint(s.pad).code);
-  const gebruikt = new Set(alle.map(w => w.sprintPad)), ouders = new Set(inPeriode.filter(s => gebruikt.has(s.pad)).map(s => s.ouder));
+  const gebruikt = new Set(werk.map(r => r.item.sprintPad)), ouders = new Set(inPeriode.filter(s => gebruikt.has(s.pad)).map(s => s.ouder));
   const lijst = inPeriode.filter(s => metTeams ? s.code && teamAan(s.code) : gebruikt.has(s.pad) || ouders.has(s.ouder));
   const teamloos = new Set(metTeams ? inPeriode.filter(s => !s.code).map(s => s.pad) : []);
   if (lijst.every(s => s.start)) lijst.sort((a, b) => a.start.localeCompare(b.start) || a.code.localeCompare(b.code));
 
   const dag = d => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const kolommen = lijst.map(s => ({ ...s, kop: s.code && s.nr ? `S${s.nr}` : s.kort, team: s.code && [s.code.slice(-4), teamNaam(s.code)].filter(Boolean).join(' '), periode: s.start && s.einde ? `${dag(s.start)} – ${dag(s.einde)}` : '', totaal: 0 }));
-  const items = alle.filter(w => !w.sprint || teamloos.has(w.sprintPad) || lijst.some(s => s.pad === w.sprintPad));
-
-  const index = new Map(kolommen.map((k, i) => [k.pad, i]));
-  const rijen = items.map(item => {
-    const kolom = !item.sprint ? GEEN_SPRINT : teamloos.has(item.sprintPad) ? TEAMLOOS : index.get(item.sprintPad);
+  const index = new Map(kolommen.map((k, i) => [k.pad, i])), opPad = new Map(sprints.map(s => [s.pad, s]));
+  const cellen = new Map();
+  for (const { sleutel, item, onderWerk } of werk) {
+    const kolom = !item.sprint ? GEEN_SPRINT : teamloos.has(item.sprintPad) ? TEAMLOOS : index.get(item.sprintPad) ?? ELDERS;
     if (kolom >= 0) kolommen[kolom].totaal += item.effort || 0;
-    return { item, kolom, mist: kolom === GEEN_SPRINT || item.effort === null, kleur: kleurBijEffort(item.effort) };
-  }).sort((a, b) => (a.kolom === TEAMLOOS) - (b.kolom === TEAMLOOS) || a.kolom - b.kolom);
+    // Een taak onder een pbi hoeft geen eigen effort of sprint te hebben.
+    cellen.set(sleutel, { kolom, stil: onderWerk && kolom === GEEN_SPRINT && item.effort === null, mist: !onderWerk && (kolom === GEEN_SPRINT || item.effort === null), kleur: kleurBijEffort(item.effort) });
+  }
+  for (const epic of alleRijen.filter(r => r.item?.type === 'Epic')) {
+    const eronder = werk.filter(r => r.boven.includes(epic.sleutel)), perSprint = kolommen.map(() => 0);
+    for (const r of eronder) if (cellen.get(r.sleutel).kolom >= 0) perSprint[cellen.get(r.sleutel).kolom] += r.item.effort || 0;
+    // Het einde volgt uit alle sprints van de epic, ook die buiten de gekozen kwartalen en teams.
+    const paden = new Set(eronder.map(r => r.item.sprintPad)), laatste = [...paden].map(p => opPad.get(p)?.einde || '').sort().at(-1) || '';
+    let eind = kolommen.findLastIndex(k => paden.has(k.pad) && (k.einde || '') === laatste);
+    const later = eind < 0 && laatste > (kolommen.at(-1)?.einde || '') ? new Date(laatste).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+    if (eind < 0 && laatste && !later) eind = kolommen.findLastIndex(k => k.einde && k.einde <= laatste);
+    cellen.set(epic.sleutel, { perSprint, verloop: epicVerloop(perSprint, kolommen), eind, later });
+  }
 
   // Elke sprint zijn eigen kleur, met een zachte overgang naar de sprint ernaast.
   const gepland = kolommen.filter(k => k.totaal), gemiddeld = gepland.reduce((t, k) => t + k.totaal, 0) / gepland.length;
@@ -759,7 +797,7 @@ function maakGantt(alleRijen, sprints, kwartalen, teamAan, teamNaam, druk) {
     return `${kleurBijDrukte(100 * k.totaal / gemiddeld, druk)} ${op(0.2)} ${op(0.8)}`;
   });
   const verloop = punten.length ? `linear-gradient(90deg, ${punten.join(', ')})` : '';
-  return { rijen, kolommen, verloop, buiten: alle.length - items.length };
+  return { kolommen, verloop, cellen };
 }
 
 async function heeftVeld(inst, project, type, veld) {
@@ -993,6 +1031,7 @@ function start() {
       // --- tabs en gantt ---
       const tab = ref('Work'), alleSprints = ref([]);
       const gantt = computed(() => maakGantt(metWerk.value, alleSprints.value, inst.value.kwartalen, teamAan, teamNaam, inst.value.druk));
+      const ganttRijen = computed(() => rijen.value.map(r => ({ r, c: gantt.value.cellen.get(r.sleutel) || {} })));
       const kwartaalTekst = computed(() => ([...inst.value.kwartalen].sort().map(q => 'Q' + q).join(', ') || 'geen kwartaal') + ' ' + GANTT_JAAR);
       const legenda = [{ kleur: LICHTGROEN, tekst: 't/m 3' }, { kleur: DONKERGROEN, tekst: 't/m 8' }, { kleur: LICHTROOD, tekst: 'meer dan 8' }, { kleur: 'color-mix(in srgb, #e5484d 12%, var(--vlak))', tekst: 'rij zonder effort of sprint' }];
 
@@ -1471,7 +1510,7 @@ function start() {
 
       return {
         kort, sprintTekst, sprintOptie,
-        tab, kiesTab, gantt, TEAMLOOS, standaardDruk: () => { invoer.value.druk = JSON.parse(JSON.stringify(DRUKTE)); }, kwartaalTekst, GANTT_JAAR, legenda, naarWork, DONKERGROEN,
+        tab, kiesTab, gantt, ganttRijen, TEAMLOOS, ELDERS, standaardDruk: () => { invoer.value.druk = JSON.parse(JSON.stringify(DRUKTE)); }, kwartaalTekst, GANTT_JAAR, legenda, naarWork, DONKERGROEN,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw, metHuidige,
         reviewed, wisselReviewed, kleurVoor,
         keuzes, veldEffort, veldSprint, effortFout, sprintOpties, zet, isGroepType,

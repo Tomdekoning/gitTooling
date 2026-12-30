@@ -453,15 +453,17 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 - Heeft iemand anders een veld dat jij aanpaste intussen ook gewijzigd, dan slaat Save niets op en vraagt de pagina wat je wilt.
 - Een Description in Markdown blijft Markdown. Afbeeldingen toevoegen kan alleen in DevOps zelf.
 
-**Tab Gantt.** De sprints van de gekozen kwartalen van 2027 staan naast elkaar, de workitems onder elkaar. Welke kwartalen je ziet, kies je onder het tandwiel (standaard Q1); een sprint die deels in een kwartaal valt, telt mee.
+**Tab Gantt.** De sprints van de gekozen kwartalen van 2027 staan naast elkaar, daaronder dezelfde lijst als in de tab Work: gegroepeerd per epic en feature, in dezelfde volgorde en met dezelfde in- en uitgeklapte rijen. Welke kwartalen je ziet, kies je onder het tandwiel (standaard Q1); een sprint die deels in een kwartaal valt, telt mee.
 
+- Op de rij van een epic staat de effort per sprint, met een blauw verloop: hoe voller, hoe meer effort. Gaat de effort op en neer, dan zie je meerdere pieken. Sprints van teams die niet meedoen in de epic tellen niet als dal.
+- De felle lichtgroene streep is het einde van de epic: de laatste sprint waarin nog een workitem staat. Loopt de epic door na de getoonde sprints, dan staat er rechts een » met de einddatum in de tooltip.
 - De kleur van een blok is de effort: lichtgroen tot en met 3, donkergroen tot en met 8, daarboven lichtrood. Een gestippeld blok heeft geen effort.
-- Een rij is lichtrood als het workitem geen effort of geen sprint heeft. Workitems zonder sprint staan bovenaan, welke kwartalen of teams je ook kiest.
+- Een rij is lichtrood als het workitem geen effort of geen sprint heeft. Bij een taak onder een pbi hoeft dat niet. Een workitem in een sprint die niet in beeld is, toont de naam van die sprint in grijs.
 - Bovenaan staat het totaal per sprint. De kleur vergelijkt een sprint met het gemiddelde van de getoonde sprints waarin effort gepland is: lichtgroen tot 50%, geel bij 100%, oranje bij 125% en fel rood vanaf 150%. Een sprint zonder effort is paars. De percentages en kleuren pas je aan onder het tandwiel.
 - Eindigt de naam van een sprint op een teamcode, zoals `2027 - IP21 - Sprint 3 - IP21 S3 - BLK0005542`, dan kies je onder het tandwiel met vinkjes welke teams je ziet. Standaard zijn dat de teams met workitems in je query. Geef je een team een naam, dan zie je `5542 Naam` in plaats van de code, ook in de tab Work.
-- Een sprint zonder teamcode, zoals `2027 - IP21 - Sprint 3`, krijgt geen kolom. Staan er in de gekozen kwartalen toch workitems in, dan staan die onderaan de lijst met een rood id.
+- Een sprint zonder teamcode, zoals `2027 - IP21 - Sprint 3`, krijgt geen kolom. Staan er in de gekozen kwartalen toch workitems in, dan hebben die een rood id.
 - Klik op een blok om het item in de tab Work te openen.
-- De indeling volgt de begin- en einddatum van de sprints in DevOps. Epics, features en taken zonder effort onder een pbi staan er niet in.
+- De indeling volgt de begin- en einddatum van de sprints in DevOps.
 
 ## Problemen
 
