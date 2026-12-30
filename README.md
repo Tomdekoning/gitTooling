@@ -446,7 +446,8 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 - Klik op Effort of Sprint in de kop om te sorteren, binnen elke epic en feature. Een epic of feature zonder eigen sprint telt als de eerste sprint van wat eronder hangt.
 - Pijltje omhoog en omlaag kiezen het vorige en volgende item. Zoek op een deel van de titel; elke Enter springt naar de volgende treffer.
 - De knop "+ pbi" bij een epic (of de toets +, voor de epic van het gekozen item) opent een venster voor een nieuw pbi: titel, description (Markdown), effort en sprint. Het krijgt het gebied van de epic. Valt het buiten je query, dan blijft het staan (cursief) tot je de pagina sluit.
-- De kleur in de kolom State (readiness) zegt hoeveel regels de Description heeft: rood tot en met 3, oranje tot en met 10, geel tot en met 15, daarboven groen. De grenzen en kleuren pas je aan onder het tandwiel. Een lange alinea telt voor elke 120 tekens als een regel. Epics krijgen geen kleur.
+- De kleur in de kolom State (readiness) zegt hoeveel regels de Description heeft: rood tot en met 3, oranje tot en met 10, geel tot en met 15, daarboven groen. De grenzen en kleuren pas je aan onder het tandwiel. Een lange alinea telt voor elke 120 tekens als een regel. Bij epics staat geen State.
+- Een workitem zonder effort heeft een rood vakje met (!) in de kolom Effort. Dat geldt niet voor taken onder een pbi.
 - Met "reviewed ok" markeer je een item als af: groen met een vinkje. Dat staat alleen in localStorage van je browser, niet in DevOps.
 - Een oranje stip is een wijziging die nog niet is opgeslagen. Die blijft staan als je een ander item kiest of vernieuwt, maar niet als je de pagina sluit.
 - Heeft iemand anders een veld dat jij aanpaste intussen ook gewijzigd, dan slaat Save niets op en vraagt de pagina wat je wilt.
@@ -455,6 +456,7 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 **Tab Gantt.** De sprints van de gekozen kwartalen van 2027 staan naast elkaar, de workitems onder elkaar. Welke kwartalen je ziet, kies je onder het tandwiel (standaard Q1); een sprint die deels in een kwartaal valt, telt mee.
 
 - De kleur van een blok is de effort: lichtgroen tot en met 3, donkergroen tot en met 8, daarboven lichtrood. Een gestippeld blok heeft geen effort.
+- Een rij is lichtrood als het workitem geen effort of geen sprint heeft. Workitems zonder sprint staan bovenaan, welke kwartalen of teams je ook kiest.
 - Bovenaan staat het totaal per sprint. Hoe voller het paars, hoe zwaarder de sprint.
 - Eindigt de naam van een sprint op een teamcode, zoals `2027 - IP21 - Sprint 3 - IP21 S3 - BLK0005542`, dan kies je onder het tandwiel met vinkjes welke teams je ziet. Standaard zijn dat de teams met workitems in je query. Geef je een team een naam, dan zie je `5542 Naam` in plaats van de code, ook in de tab Work.
 - Klik op een blok om het item in de tab Work te openen.

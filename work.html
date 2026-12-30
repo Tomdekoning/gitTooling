@@ -81,8 +81,8 @@
   .stip { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #d67500; }
   .status { color: var(--zacht); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* De kleur laat zien hoeveel tekst de Description heeft; zie kleurVoor(). */
-  .staat { padding: 2px 8px; border-radius: 4px; color: var(--tekst); }
-  .staat[style] { color: #1b1b1b; background: linear-gradient(90deg, color-mix(in srgb, var(--vol) 45%, #fff), var(--vol)); }
+  .staat { padding: 2px 8px; border-radius: 4px; color: #1b1b1b; background: linear-gradient(90deg, color-mix(in srgb, var(--vol) 45%, #fff), var(--vol)); }
+  .getal .mist { display: inline-block; padding: 1px 8px; border-radius: 4px; background: #d32f2f; color: #fff; font-weight: 700; }
   .getal { text-align: right; font-variant-numeric: tabular-nums; }
   .leeg { padding: 40px; color: var(--zacht); text-align: center; }
 
@@ -161,6 +161,12 @@
   .ganttkop .label { background: var(--achter); }
   .label a { flex: none; width: 74px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .label a:not(:hover) { text-decoration: none; }
+  /* Zonder effort of sprint: de hele rij lichtrood, met vaste tekstkleuren zodat het ook in een donker thema leesbaar is. */
+  .ganttrij.mist, .ganttrij.mist .label { background: #fbc4c4; }
+  .ganttrij.mist .label a { color: #0b4a8f; }
+  .ganttrij.mist .label .titel { color: #5c3a3a; }
+  .ganttrij.mist .blok.geen { color: #5c1a1a; border-color: #a33; }
+  .blok.zonder { grid-column: 2 / -1; justify-self: start; color: #5c1a1a; background: none; border: 1px dashed #a33; }
   .label .titel { color: var(--zacht); overflow: hidden; text-overflow: ellipsis; }
   .legenda { gap: 12px; font-size: 12px; color: var(--zacht); }
   .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
@@ -223,7 +229,7 @@
 
   <section v-if="tab === 'Gantt'" class="gantt" aria-label="Gantt">
     <div v-if="!gantt.rijen.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : 'Geen workitems in ' + kwartaalTekst + '. Kies andere kwartalen of teams in de instellingen, of controleer of de sprints in DevOps een begin- en einddatum hebben.' }}</div>
-    <div v-else class="vel" :style="{ '--n': gantt.kolommen.length }">
+    <div v-else class="vel" :style="{ '--n': gantt.kolommen.length || 1 }">
       <div class="ganttkop">
         <div class="ganttrij">
           <div class="label legenda"><span v-for="l in legenda" :key="l.tekst"><i :style="{ background: l.kleur }"></i>{{ l.tekst }}</span></div>
@@ -236,10 +242,11 @@
         </div>
       </div>
       <p v-if="gantt.buiten" class="buitenkwartaal">{{ gantt.buiten === 1 ? '1 workitem staat' : gantt.buiten + ' workitems staan' }} niet in een sprint van de gekozen teams in {{ kwartaalTekst }}.</p>
-      <div v-for="r in gantt.rijen" :key="r.item.id" class="ganttrij">
+      <div v-for="r in gantt.rijen" :key="r.item.id" class="ganttrij" :class="{ mist: r.mist }">
         <div class="label"><a :href="link(r.item)" target="_blank" rel="noopener noreferrer" title="Openen in DevOps">{{ r.item.id }}</a><span class="titel" :title="r.item.titel">{{ kort(r.item.titel) }}</span></div>
         <div class="baan"></div>
-        <button class="blok" :class="{ donker: r.kleur === DONKERGROEN, geen: r.item.effort === null }" :style="{ gridColumn: r.kolom + 2, '--blok': r.kleur }" @click="naarWork(r.item.id)"
+        <button v-if="r.kolom < 0" class="blok zonder" @click="naarWork(r.item.id)" :title="r.item.titel + '\nKlik om te openen in Work'">Geen sprint, {{ r.item.effort === null ? 'geen effort' : 'effort ' + (getal(r.item.effort) || 0) }}</button>
+        <button v-else class="blok" :class="{ donker: r.kleur === DONKERGROEN, geen: r.item.effort === null }" :style="{ gridColumn: r.kolom + 2, '--blok': r.kleur }" @click="naarWork(r.item.id)"
                 :title="r.item.titel + '\nEffort: ' + (getal(r.item.effort) || 'niet ingevuld') + '\nKlik om te openen in Work'">{{ getal(r.item.effort) || '–' }}</button>
       </div>
     </div>
@@ -279,9 +286,9 @@
             </template>
             <span v-else class="titel">{{ r.titel }}</span>
           </div>
-          <span class="getal" :title="r.isGroep ? 'Som van de workitems hieronder' : ''">{{ getal(r.isGroep ? r.totaal : r.item.effort) }}</span>
+          <span class="getal" :title="r.isGroep ? 'Som van de workitems hieronder' : ''"><span v-if="r.mistEffort" class="mist" title="Effort is niet ingevuld">(!)</span><template v-else>{{ getal(r.isGroep ? r.totaal : r.item.effort) }}</template></span>
           <span class="status" :title="r.item ? r.item.sprintPad : ''">{{ r.item && r.item.sprint ? sprintTekst(r.item.sprintPad) : '' }}</span>
-          <span v-if="r.item" class="status staat" :style="r.item.type === 'Epic' ? null : { '--vol': kleurVoor(r.item) }"
+          <span v-if="r.item && r.item.type !== 'Epic'" class="status staat" :style="{ '--vol': kleurVoor(r.item) }"
                 :title="(r.item.regels === 1 ? '1 regel' : r.item.regels + ' regels') + ' Description' + (reviewed.has(r.item.id) ? ', reviewed ok' : '')">{{ reviewed.has(r.item.id) ? '✓ ' : '' }}{{ r.item.status }}</span>
         </div>
         </template>
@@ -698,7 +705,7 @@ function inKwartalen(s, kwartalen) {
   return !!q && s.pad.includes(String(GANTT_JAAR)) && kwartalen.includes(Number(q[1]));
 }
 
-// Rijen: de workitems, op volgorde van sprint. Kolommen: de sprints in de gekozen kwartalen.
+// Rijen: de workitems, op volgorde van sprint; bovenaan die nog geen sprint hebben (kolom -1). Kolommen: de sprints in de gekozen kwartalen.
 function maakGantt(alleRijen, sprints, kwartalen, teamAan, teamNaam) {
   // Epics en features niet; een taak onder een pbi alleen als die zelf effort heeft.
   const alle = alleRijen.filter(r => r.item && !r.isGroep && (r.item.effort !== null || !r.onderWerk)).map(r => r.item);
@@ -712,13 +719,13 @@ function maakGantt(alleRijen, sprints, kwartalen, teamAan, teamNaam) {
 
   const dag = d => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const kolommen = lijst.map(s => ({ ...s, kop: s.code && s.nr ? `S${s.nr}` : s.kort, team: s.code && [s.code.slice(-4), teamNaam(s.code)].filter(Boolean).join(' '), periode: s.start && s.einde ? `${dag(s.start)} – ${dag(s.einde)}` : '', totaal: 0 }));
-  const items = alle.filter(w => lijst.some(s => s.pad === w.sprintPad));
+  const items = alle.filter(w => !w.sprint || lijst.some(s => s.pad === w.sprintPad));
 
   const index = new Map(kolommen.map((k, i) => [k.pad, i]));
   const rijen = items.map(item => {
-    const kolom = index.get(item.sprintPad);
-    kolommen[kolom].totaal += item.effort || 0;
-    return { item, kolom, kleur: kleurBijEffort(item.effort) };
+    const kolom = item.sprint ? index.get(item.sprintPad) : -1;
+    if (kolom >= 0) kolommen[kolom].totaal += item.effort || 0;
+    return { item, kolom, mist: kolom < 0 || item.effort === null, kleur: kleurBijEffort(item.effort) };
   }).sort((a, b) => a.kolom - b.kolom);
 
   // Eén doorlopend verloop over alle sprints: hoe voller de kleur, hoe meer effort. De zwaarste sprint is het felst.
@@ -913,7 +920,15 @@ function start() {
         gesorteerd.value.forEach(k => loop(k, []));
         return uit;
       });
-      const rijen = computed(() => alleRijen.value.filter(r => !r.boven.some(s => dicht.has(s))));
+      // Een taak onder een pbi hoeft geen effort te hebben; die van het pbi telt.
+      const metWerk = computed(() => {
+        const werk = new Set(alleRijen.value.filter(r => r.item && !r.isGroep).map(r => r.sleutel));
+        return alleRijen.value.map(r => {
+          const onderWerk = r.boven.some(s => werk.has(s));
+          return { ...r, onderWerk, mistEffort: !!r.item && !r.isGroep && !onderWerk && r.item.effort === null };
+        });
+      });
+      const rijen = computed(() => metWerk.value.filter(r => !r.boven.some(s => dicht.has(s))));
 
       // Effort begint met het hoogste, sprint met de eerste; dan andersom; dan weer de volgorde van de query.
       function sorteer(op) {
@@ -950,12 +965,9 @@ function start() {
 
       // --- tabs en gantt ---
       const tab = ref('Work'), alleSprints = ref([]);
-      const gantt = computed(() => {
-        const werk = new Set(alleRijen.value.filter(r => r.item && !r.isGroep).map(r => r.sleutel));
-        return maakGantt(alleRijen.value.map(r => ({ ...r, onderWerk: r.boven.some(s => werk.has(s)) })), alleSprints.value, inst.value.kwartalen, teamAan, teamNaam);
-      });
+      const gantt = computed(() => maakGantt(metWerk.value, alleSprints.value, inst.value.kwartalen, teamAan, teamNaam));
       const kwartaalTekst = computed(() => ([...inst.value.kwartalen].sort().map(q => 'Q' + q).join(', ') || 'geen kwartaal') + ' ' + GANTT_JAAR);
-      const legenda = [{ kleur: LICHTGROEN, tekst: 't/m 3' }, { kleur: DONKERGROEN, tekst: 't/m 8' }, { kleur: LICHTROOD, tekst: 'meer dan 8' }];
+      const legenda = [{ kleur: LICHTGROEN, tekst: 't/m 3' }, { kleur: DONKERGROEN, tekst: 't/m 8' }, { kleur: LICHTROOD, tekst: 'meer dan 8' }, { kleur: '#fbc4c4', tekst: 'rij zonder effort of sprint' }];
 
       function kiesTab(t) {
         tab.value = t;
