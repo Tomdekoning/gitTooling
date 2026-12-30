@@ -453,9 +453,11 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 - Heeft iemand anders een veld dat jij aanpaste intussen ook gewijzigd, dan slaat Save niets op en vraagt de pagina wat je wilt.
 - Een Description in Markdown blijft Markdown. Afbeeldingen toevoegen kan alleen in DevOps zelf.
 
+**Stijl.** Onder het tandwiel kies je tussen de stijl ABN AMRO (donkergroen, lichter groen en geel) en Neutraal. Daarna kun je elke kleur nog zelf aanpassen, ook de signaalkleuren. In de stijl ABN AMRO gebruikt de pagina het lettertype ABN AMRO Sans als dat op je computer staat.
+
 **Tab Gantt.** De sprints van de gekozen kwartalen van 2027 staan naast elkaar, daaronder dezelfde lijst als in de tab Work: gegroepeerd per epic en feature, in dezelfde volgorde en met dezelfde in- en uitgeklapte rijen. Welke kwartalen je ziet, kies je onder het tandwiel (standaard Q1); een sprint die deels in een kwartaal valt, telt mee.
 
-- Op de rij van een epic staat de effort per sprint, met een blauw verloop: hoe voller, hoe meer effort. Gaat de effort op en neer, dan zie je meerdere pieken. Sprints van teams die niet meedoen in de epic tellen niet als dal.
+- Op de rij van een epic staat de effort per sprint, met een groen verloop: hoe voller, hoe meer effort. Gaat de effort op en neer, dan zie je meerdere pieken. Sprints van teams die niet meedoen in de epic tellen niet als dal.
 - De felle lichtgroene streep is het einde van de epic: de laatste sprint waarin nog een workitem staat. Loopt de epic door na de getoonde sprints, dan staat er rechts een » met de einddatum in de tooltip.
 - De kleur van een blok is de effort: lichtgroen tot en met 3, donkergroen tot en met 8, daarboven lichtrood. Een gestippeld blok heeft geen effort.
 - Een rij is lichtrood als het workitem geen effort of geen sprint heeft. Bij een taak onder een pbi hoeft dat niet. Een workitem in een sprint die niet in beeld is, toont de naam van die sprint in grijs.

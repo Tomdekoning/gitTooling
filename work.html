@@ -20,34 +20,56 @@
 <style>
   :root {
     color-scheme: light dark;
+    /* De kleuren --merk, --knop, --accent, --rood, --licht, --midden, --zwaar, --epic en --einde (en de tekstkleur
+       daarop: --op...) komen uit de instellingen; zie STIJLEN en kleurPagina(). */
+    --letter: "ABN AMRO Sans", "Segoe UI", system-ui, sans-serif;
+    --vlak: light-dark(#fff, #14201f);
+    --achter: light-dark(#f3f3f3, #0c1615);
+    --lijn: light-dark(#d9dedd, #2e403e);
+    --tekst: light-dark(#1d2b2a, #e6eceb);
+    --zacht: light-dark(#566664, #a2b2b0);
+    --titel: var(--accent);
+    --gekozen: color-mix(in srgb, var(--accent) 15%, var(--vlak));
+    --groen: #00807a;
+    --groentekst: light-dark(#00716b, #7fcfc2);
+    --fout: light-dark(#a92f1d, #ffa899);
+    --foutvlak: light-dark(#fcedea, #43201a);
+  }
+  :root[data-stijl=neutraal] {
+    --letter: "Segoe UI", system-ui, sans-serif;
     --vlak: light-dark(#fff, #1f1f1f);
     --achter: light-dark(#f4f5f7, #161616);
     --lijn: light-dark(#dcdfe4, #383838);
     --tekst: light-dark(#1f2328, #e6e6e6);
     --zacht: light-dark(#5b6470, #a3a3a3);
-    --accent: light-dark(#0b62b8, #6cb2f5);
-    --gekozen: light-dark(#e3effb, #17324b);
+    --titel: var(--tekst);
+    --groen: #2b8a57;
+    --groentekst: light-dark(#1f7a4a, #6fd3a0);
     --fout: light-dark(#a4262c, #ff9b9b);
     --foutvlak: light-dark(#fdecec, #401c1c);
   }
   * { box-sizing: border-box; }
   [v-cloak] { display: none; }
-  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--tekst); background: var(--achter); }
+  body { margin: 0; font: 14px/1.45 var(--letter); color: var(--tekst); background: var(--achter); }
   a { color: var(--accent); }
   button, input { font: inherit; color: inherit; }
   button { border: 1px solid var(--lijn); background: var(--vlak); border-radius: 4px; padding: 5px 12px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--accent); }
   button:disabled { opacity: .5; cursor: default; }
-  button.hoofd { background: #0b62b8; border-color: #0b62b8; color: #fff; }
+  button.hoofd { background: var(--knop); border-color: var(--knop); color: var(--opknop); font-weight: 600; }
+  button.hoofd:hover:not(:disabled) { background: color-mix(in srgb, var(--knop) 85%, var(--opknop)); border-color: var(--accent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
   #app { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
-  header { display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: var(--vlak); border-bottom: 1px solid var(--lijn); }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: var(--merk); color: var(--opmerk); border-bottom: 1px solid var(--lijn); }
+  header button { background: none; border-color: color-mix(in srgb, currentColor 35%, transparent); }
+  header button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 14%, transparent); border-color: currentColor; }
+  header :focus-visible { outline-color: currentColor; }
   .tabs { display: flex; gap: 4px; margin-right: 6px; }
-  .tabs button { font-size: 15px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 5px 10px 3px; color: var(--zacht); }
-  .tabs button:hover { color: var(--accent); }
-  .tabs button[aria-selected=true] { border-bottom-color: var(--accent); color: var(--tekst); font-weight: 600; }
-  header .stand { color: var(--zacht); }
+  .tabs button { font-size: 15px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 5px 10px 3px; color: color-mix(in srgb, var(--opmerk) 78%, var(--merk)); }
+  .tabs button:hover:not(:disabled) { color: var(--opmerk); border-color: transparent; }
+  .tabs button[aria-selected=true], .tabs button[aria-selected=true]:hover { border-bottom-color: var(--knop); color: var(--opmerk); font-weight: 600; }
+  header .stand { color: color-mix(in srgb, var(--opmerk) 78%, var(--merk)); }
   .tandwiel { padding: 5px 8px; display: flex; }
   .melding { padding: 8px 16px; background: var(--foutvlak); color: var(--fout); white-space: pre-line; }
 
@@ -63,7 +85,7 @@
   .rij.kop button:hover, .rij.kop button.actief { color: var(--accent); }
   .rij.groep { cursor: default; }
   .plus { flex: none; padding: 1px 10px; font-size: 13px; font-weight: 600; color: var(--accent); border-color: var(--accent); }
-  .plus:hover { background: #0b62b8; border-color: #0b62b8; color: #fff; }
+  .plus:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--vlak); }
   .zoek input { font: inherit; color: inherit; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 5px 8px; }
   .zoek { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; height: 54px; padding: 0 16px; background: var(--vlak); border-bottom: 1px solid var(--lijn); }
   .zoek .vak { flex: 1; position: relative; display: flex; }
@@ -82,7 +104,7 @@
   .status { color: var(--zacht); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* De kleur laat zien hoeveel tekst de Description heeft; zie kleurVoor(). */
   .staat { padding: 2px 8px; border-radius: 4px; color: #1b1b1b; background: linear-gradient(90deg, color-mix(in srgb, var(--vol) 45%, #fff), var(--vol)); }
-  .getal .mist { display: inline-block; padding: 1px 8px; border-radius: 4px; background: #d32f2f; color: #fff; font-weight: 700; }
+  .getal .mist { display: inline-block; padding: 1px 8px; border-radius: 4px; background: var(--rood); color: var(--oprood); font-weight: 700; }
   .getal { text-align: right; font-variant-numeric: tabular-nums; }
   .leeg { padding: 40px; color: var(--zacht); text-align: center; }
 
@@ -90,7 +112,7 @@
   .inhoud { flex: 1; min-width: 380px; overflow: auto; background: var(--vlak); }
   .vast { position: sticky; top: 0; z-index: 1; background: var(--vlak); }
   .titelbalk { padding: 12px 20px; border-bottom: 1px solid var(--lijn); }
-  .titelbalk h2 { margin: 0; font-size: 18px; }
+  .titelbalk h2 { margin: 0; color: var(--titel); font-size: 18px; }
   .balk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--lijn); }
   .balk label { color: var(--zacht); }
   .balk label + label { margin-left: 12px; }
@@ -100,16 +122,16 @@
   .balk [aria-invalid=true] { border-color: var(--fout); }
   .balk .acties { display: flex; gap: 8px; margin-left: 8px; }
   .balk .acties.weg { visibility: hidden; } /* houdt zijn plek, zodat de knop ernaast niet verspringt */
-  .pill { border-radius: 999px; border-color: #2b8a57; color: light-dark(#1f7a4a, #6fd3a0); font-weight: 600; white-space: nowrap; }
-  .pill:hover:not(:disabled) { border-color: #2b8a57; background: color-mix(in srgb, #30a46c 18%, transparent); }
-  .pill[aria-pressed=true] { background: #2b8a57; color: #fff; }
+  .pill { border-radius: 999px; border-color: var(--groen); color: var(--groentekst); font-weight: 600; white-space: nowrap; }
+  .pill:hover:not(:disabled) { border-color: var(--groen); background: color-mix(in srgb, var(--groen) 18%, transparent); }
+  .pill[aria-pressed=true] { background: var(--groen); color: #fff; }
   .tekstkop { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
   .tekstkop h3 { margin: 0; font-size: 14px; }
   .balk .wijziging { color: var(--zacht); }
   .tekstvlak { padding: 16px 20px 32px; }
   /* Eén opmaak voor alle tekst uit DevOps. Lettertypen, groottes en kleuren die in de tekst zelf staan
      (vaak meegekomen met plakken) tellen hier niet mee; bij het opslaan blijven ze wel bewaard. */
-  .opmaak { overflow-wrap: anywhere; contain: content; font: 14px/1.6 "Segoe UI", system-ui, sans-serif; }
+  .opmaak { overflow-wrap: anywhere; contain: content; font: 14px/1.6 var(--letter); }
   .opmaak * { font-size: inherit !important; font-family: inherit !important; line-height: inherit !important; color: inherit !important; background: none !important; }
   .opmaak :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; margin: 18px 0 6px; line-height: 1.35 !important; }
   .opmaak h1 { font-size: 19px !important; }
@@ -160,10 +182,10 @@
   .ganttrij .label { grid-column: 1; position: sticky; left: 0; z-index: 1; align-self: stretch; display: flex; align-items: center; padding: 0 12px 0 20px; background: var(--vlak); border-right: 1px solid var(--lijn); white-space: nowrap; overflow: hidden; }
   .ganttkop .label { background: var(--achter); }
   /* Zonder effort of sprint: een doorschijnend rood over de hele rij. Gemengd met het vlak, want de titelkolom moet dekken bij het scrollen. */
-  .ganttrij.mist, .ganttrij.mist .label { background: color-mix(in srgb, #e5484d 12%, var(--vlak)); }
+  .ganttrij.mist, .ganttrij.mist .label { background: color-mix(in srgb, var(--rood) 13%, var(--vlak)); }
   .blok.zonder { grid-column: 2 / -1; justify-self: start; color: var(--tekst); background: none; border: 1px dashed var(--zacht); }
   /* In een sprint zonder teamcode: alleen het id rood. */
-  .ganttrij.teamloos .label a { background: #d32f2f; color: #fff; }
+  .ganttrij.teamloos .label a { background: var(--rood); color: var(--oprood); }
   .ganttrij.epic { font-weight: 600; }
   .ganttrij.epic, .ganttrij.epic .label { background: var(--achter); }
   .ganttrij.buiten .titel { font-style: italic; }
@@ -171,7 +193,7 @@
   .blok.elders { font-weight: 400; color: var(--zacht); border-color: transparent; }
   .epiceffort { text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
   /* Het einde van een epic: de rechterkant van de laatste sprint met werk. */
-  .einde { justify-self: end; align-self: stretch; width: 5px; background: #39ff5a; box-shadow: 0 0 0 1px rgb(0 90 30 / .45); }
+  .einde { justify-self: end; align-self: stretch; width: 5px; background: var(--einde); box-shadow: 0 0 0 1px rgb(0 76 76 / .55); }
   .einde.later { width: auto; padding-right: 4px; background: none; box-shadow: none; color: var(--zacht); align-self: center; }
   .legenda { gap: 12px; font-size: 12px; color: var(--zacht); }
   .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
@@ -183,14 +205,16 @@
   .zwaarte { grid-column: 2 / -1; align-self: stretch; }
   .baan { grid-column: 2 / -1; align-self: stretch; background: linear-gradient(90deg, var(--lijn) 1px, transparent 1px) 0 0 / calc(100% / var(--n)) 100%; }
   .geenkolommen { margin: 0; padding: 6px 20px; position: sticky; left: 0; width: max-content; font-size: 12px; color: var(--zacht); }
-  .blok { margin: 3px 4px; padding: 1px 8px; border: 0; font-weight: 600; font-variant-numeric: tabular-nums; color: #16311f; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 72%, #fff)); }
-  .blok.donker { color: #fff; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 85%, #fff)); }
+  .blok { margin: 3px 4px; padding: 1px 8px; border: 0; font-weight: 600; font-variant-numeric: tabular-nums; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 85%, #fff)); }
+  .blok.licht { --blok: var(--licht); color: var(--oplicht); }
+  .blok.midden { --blok: var(--midden); color: var(--opmidden); }
+  .blok.zwaar { --blok: var(--zwaar); color: var(--opzwaar); }
   .blok.geen { color: var(--zacht); background: none; border: 1px dashed var(--zacht); }
   .blok:hover { outline: 2px solid var(--accent); }
 
   dialog { width: 720px; border: 1px solid var(--lijn); border-radius: 8px; background: var(--vlak); color: inherit; padding: 20px 24px; }
   dialog::backdrop { background: rgb(0 0 0 / .4); }
-  dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  dialog h2 { color: var(--titel); margin: 0 0 12px; font-size: 18px; }
   dialog label { display: block; margin-top: 14px; font-weight: 600; }
   dialog label.vink { font-weight: 400; }
   dialog select, dialog textarea, dialog input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; font-weight: 400; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; }
@@ -203,6 +227,8 @@
   dialog .gereed { flex-wrap: wrap; align-items: center; gap: 6px 18px; }
   dialog .gereed span { display: flex; align-items: center; gap: 6px; }
   dialog .gereed input { display: inline-block !important; margin: 0 !important; }
+  dialog .gereed select { font: inherit; color: inherit; display: inline-block; width: auto; margin: 0; }
+  dialog .stijl small { flex-basis: 100%; margin: 0; }
   dialog .gereed input[type=number] { width: 64px !important; }
   dialog .gereed input[type=color] { width: 36px !important; height: 30px; padding: 2px !important; }
   dialog .teams { display: block; }
@@ -263,7 +289,7 @@
         </template>
         <template v-else-if="r.item && !r.isGroep && !c.stil">
           <button v-if="c.kolom < 0" class="blok zonder" :class="{ elders: c.kolom === ELDERS }" @click="naarWork(r.item.id)" :title="r.item.titel + '\nKlik om te openen in Work'">{{ c.kolom === ELDERS ? sprintTekst(r.item.sprintPad) : c.kolom === TEAMLOOS ? 'Geen teamcode: ' + r.item.sprint : 'Geen sprint' }}, {{ r.item.effort === null ? 'geen effort' : 'effort ' + (getal(r.item.effort) || 0) }}</button>
-          <button v-else class="blok" :class="{ donker: c.kleur === DONKERGROEN, geen: r.item.effort === null }" :style="{ gridColumn: c.kolom + 2, '--blok': c.kleur }" @click="naarWork(r.item.id)"
+          <button v-else class="blok" :class="c.zwaarte" :style="{ gridColumn: c.kolom + 2 }" @click="naarWork(r.item.id)"
                   :title="r.item.titel + '\nEffort: ' + (getal(r.item.effort) || 'niet ingevuld') + '\nKlik om te openen in Work'">{{ getal(r.item.effort) || '–' }}</button>
         </template>
       </div>
@@ -440,7 +466,14 @@
           <input v-model="t.naam" placeholder="Teamnaam" :aria-label="'Teamnaam van ' + t.code">
         </div></div>
       </fieldset>
-      <fieldset class="gereed">
+      <fieldset class="gereed stijl">
+        <legend>Stijl en kleuren</legend>
+        <select v-model="invoer.stijl" @change="kiesStijl" aria-label="Stijl"><option v-for="(st, naam) in STIJLEN" :key="naam" :value="naam">{{ st.naam }}</option></select>
+        <button type="button" @click="kiesStijl">Standaard</button>
+        <small>Een stijl kiezen, of Standaard, vervangt alle kleuren hieronder, ook die van de readiness en de Gantt.</small>
+        <span v-for="(naam, k) in KLEURNAMEN" :key="k"><input type="color" v-model="invoer.kleuren[k]" :aria-label="'Kleur ' + naam"> {{ naam }}</span>
+      </fieldset>
+      <fieldset class="gereed readiness">
         <legend>Readiness: regels Description</legend>
         <span v-for="(g, i) in invoer.gereed.grenzen" :key="i"><input type="color" v-model="invoer.gereed.kleuren[i]" :aria-label="'Kleur ' + (i + 1)"> t/m <input type="number" min="0" v-model.number="invoer.gereed.grenzen[i]" :aria-label="'Regels voor kleur ' + (i + 1)"></span>
         <span><input type="color" v-model="invoer.gereed.kleuren[3]" aria-label="Kleur 4"> daarboven, en reviewed ok</span>
@@ -477,6 +510,48 @@ const API = 'api-version=7.1';
 const VELD_TEKST = 'System.Description';
 const VELD_REPRO = 'Microsoft.VSTS.TCM.ReproSteps';
 
+// Elke stijl heeft alle instelbare kleuren. Een andere stijl kiezen vult ze in; daarna is elke kleur nog aan te passen.
+const STIJLEN = {
+  abn: {
+    naam: 'ABN AMRO',
+    kleuren: { merk: '#004c4c', knop: '#ffd200', accent: '#006b66', licht: '#a9dcd3', midden: '#006b66', zwaar: '#f2b0a3', rood: '#c93a26', epic: '#00857d', einde: '#4dff8e' },
+    gereed: ['#d9533f', '#f0973b', '#ffd200', '#4fb0a1'], druk: ['#4fb0a1', '#ffd200', '#f0973b', '#d4412c'], leeg: '#6c5a91',
+  },
+  neutraal: {
+    naam: 'Neutraal (zoals eerst)',
+    kleuren: { merk: '#ffffff', knop: '#0b62b8', accent: '#0b62b8', licht: '#a3dfb6', midden: '#1f7d47', zwaar: '#f5a9a9', rood: '#d32f2f', epic: '#2f7df6', einde: '#39ff5a' },
+    gereed: ['#e5484d', '#f08c2e', '#ecd01c', '#30a46c'], druk: ['#30a46c', '#f5d90a', '#f76b15', '#e5282d'], leeg: '#7c4fd0',
+  },
+};
+const KLEURNAMEN = { merk: 'bovenbalk', knop: 'knoppen', accent: 'links en accenten', licht: 'effort t/m 3', midden: 'effort t/m 8', zwaar: 'effort boven 8', rood: 'effort of sprint ontbreekt', epic: 'verloop van een epic', einde: 'einde van een epic' };
+const GEREED = [3, 10, 15], DRUKTE = [50, 100, 125, 150];
+
+function metStijl(s, stijl) {
+  const { kleuren, gereed, druk, leeg } = STIJLEN[stijl];
+  return { ...s, stijl, kleuren: { ...kleuren }, gereed: { grenzen: s.gereed.grenzen, kleuren: [...gereed] }, druk: { grenzen: s.druk.grenzen, kleuren: [...druk], leeg } };
+}
+
+// Wit of donker, wat het best leesbaar is op deze kleur.
+function tekstOp(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? '#1d2b2a' : '#ffffff';
+}
+
+function kleurPagina({ stijl, kleuren }) {
+  const wortel = document.documentElement;
+  wortel.dataset.stijl = stijl;
+  for (const [naam, kleur] of Object.entries(kleuren)) {
+    wortel.style.setProperty('--' + naam, kleur);
+    wortel.style.setProperty('--op' + naam, tekstOp(kleur));
+  }
+  // In een donker thema is een lichtere tint nodig, en een witte bovenbalk wordt daar donker.
+  wortel.style.setProperty('--accent', `light-dark(${kleuren.accent}, color-mix(in srgb, ${kleuren.accent} 45%, #fff))`);
+  if (kleuren.merk === '#ffffff') {
+    wortel.style.setProperty('--merk', 'var(--vlak)');
+    wortel.style.setProperty('--opmerk', 'var(--tekst)');
+  }
+}
+
 function leesInstellingen() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(SLEUTEL)) || {}; } catch { /* onleesbaar: opnieuw instellen */ }
@@ -484,7 +559,17 @@ function leesInstellingen() {
     // Gestart vanaf de pagina van een query: neem die.
     try { s = { ...s, devopsUrl: ontleedQueryUrl(SESSIE.queryUrl).basis, queryUrl: SESSIE.queryUrl }; } catch { /* een andere pagina: de vorige query */ }
   }
+  const stijl = STIJLEN[s.stijl] ? s.stijl : 'abn', standaard = STIJLEN[stijl];
+  // Van voor de stijlen: kleuren die nog de oude standaard zijn, krijgen die van de stijl. Zelf gekozen kleuren blijven staan.
+  if (!s.stijl) {
+    const oud = STIJLEN.neutraal, wissel = (k, was, wordt) => String(k).toLowerCase() === was ? wordt : k;
+    if (s.gereed?.kleuren) s.gereed.kleuren = s.gereed.kleuren.map((k, i) => wissel(k, oud.gereed[i], standaard.gereed[i]));
+    if (s.druk?.kleuren) s.druk.kleuren = s.druk.kleuren.map((k, i) => wissel(k, oud.druk[i], standaard.druk[i]));
+    if (s.druk) s.druk.leeg = wissel(s.druk.leeg, oud.leeg, standaard.leeg);
+  }
   return {
+    stijl,
+    kleuren: { ...standaard.kleuren, ...s.kleuren },
     queryUrl: s.queryUrl || '',
     devopsUrl: s.devopsUrl || '',
     token: s.token || sessionStorage.getItem(SLEUTEL) || '',
@@ -493,8 +578,8 @@ function leesInstellingen() {
     kwartalen: Array.isArray(s.kwartalen) ? s.kwartalen : [1],
     teams: s.teams || {}, // code -> { naam, aan }; `aan` alleen als het afwijkt van de standaard
     gereed: s.gereed?.grenzen?.length === 3 && s.gereed?.kleuren?.length === 4 ? s.gereed
-      : { grenzen: [3, 10, 15], kleuren: ['#e5484d', '#f08c2e', '#ecd01c', '#30a46c'] },
-    druk: s.druk?.grenzen?.length === 4 && s.druk?.kleuren?.length === 4 && s.druk.leeg ? s.druk : JSON.parse(JSON.stringify(DRUKTE)),
+      : { grenzen: [...GEREED], kleuren: [...standaard.gereed] },
+    druk: s.druk?.grenzen?.length === 4 && s.druk?.kleuren?.length === 4 && s.druk.leeg ? s.druk : { grenzen: [...DRUKTE], kleuren: [...standaard.druk], leeg: standaard.leeg },
   };
 }
 
@@ -713,12 +798,10 @@ async function haalSprints(inst, project) {
 }
 
 // ---------- Gantt ----------
-const LICHTGROEN = '#a3dfb6', DONKERGROEN = '#1f7d47', LICHTROOD = '#f5a9a9';
-const kleurBijEffort = n => n === null ? 'transparent' : n <= 3 ? LICHTGROEN : n <= 8 ? DONKERGROEN : LICHTROOD;
+const zwaarteBijEffort = n => n === null ? 'geen' : n <= 3 ? 'licht' : n <= 8 ? 'midden' : 'zwaar'; // klassen van .blok
 
 // Kleur van een sprint: zijn effort in procenten van het gemiddelde van de sprints waarin iets gepland is.
 // Tussen twee grenzen lopen de kleuren in elkaar over. Doorschijnend, behalve het drukste uiteinde.
-const DRUKTE = { grenzen: [50, 100, 125, 150], kleuren: ['#30a46c', '#f5d90a', '#f76b15', '#e5282d'], leeg: '#7c4fd0' };
 const doorschijnend = (kleur, deel) => `color-mix(in srgb, ${kleur} ${deel}%, transparent)`;
 function kleurBijDrukte(procent, { grenzen, kleuren }) {
   const stap = kleuren.map((k, i) => doorschijnend(k, i === kleuren.length - 1 ? 80 : 38));
@@ -751,7 +834,7 @@ function epicVerloop(perSprint, kolommen) {
   const mee = kolommen.map((k, i) => i).filter(i => teams.has(kolommen[i].code));
   if (!mee.length) return '';
   const op = i => (i / kolommen.length * 100).toFixed(2) + '%', hoogste = Math.max(...perSprint);
-  const punten = mee.map(i => `${doorschijnend('#2f7df6', Math.round(70 * perSprint[i] / hoogste))} ${op(i + 0.5)}`);
+  const punten = mee.map(i => `${doorschijnend('var(--epic)', Math.round(70 * perSprint[i] / hoogste))} ${op(i + 0.5)}`);
   return `linear-gradient(90deg, transparent ${op(mee[0])}, ${punten.join(', ')}, transparent ${op(mee.at(-1) + 1)})`;
 }
 
@@ -775,7 +858,7 @@ function maakGantt(alleRijen, sprints, kwartalen, teamAan, teamNaam, druk) {
     const kolom = !item.sprint ? GEEN_SPRINT : teamloos.has(item.sprintPad) ? TEAMLOOS : index.get(item.sprintPad) ?? ELDERS;
     if (kolom >= 0) kolommen[kolom].totaal += item.effort || 0;
     // Een taak onder een pbi hoeft geen eigen effort of sprint te hebben.
-    cellen.set(sleutel, { kolom, stil: onderWerk && kolom === GEEN_SPRINT && item.effort === null, mist: !onderWerk && (kolom === GEEN_SPRINT || item.effort === null), kleur: kleurBijEffort(item.effort) });
+    cellen.set(sleutel, { kolom, stil: onderWerk && kolom === GEEN_SPRINT && item.effort === null, mist: !onderWerk && (kolom === GEEN_SPRINT || item.effort === null), zwaarte: zwaarteBijEffort(item.effort) });
   }
   for (const epic of alleRijen.filter(r => r.item?.type === 'Epic')) {
     const eronder = werk.filter(r => r.boven.includes(epic.sleutel)), perSprint = kolommen.map(() => 0);
@@ -958,7 +1041,7 @@ async function maakSnelkoppeling(sjabloon) {
 function start() {
   // Selectievakjes in Markdown als teken, want invoervelden laat naarFragment niet door.
   marked.use({ renderer: { checkbox: ({ checked }) => (checked ? '☑ ' : '☐ ') } });
-  const { createApp, ref, reactive, computed, nextTick, onMounted } = Vue;
+  const { createApp, ref, reactive, computed, nextTick, onMounted, watch } = Vue;
 
   const sjabloon = document.getElementById('app').innerHTML; // voor de snelkoppeling, voordat Vue het vervangt
 
@@ -966,6 +1049,7 @@ function start() {
     render: window.WORK_RENDER, // alleen in de snelkoppeling; anders maakt Vue het zelf uit het sjabloon
     setup() {
       const inst = ref(leesInstellingen());
+      watch(inst, kleurPagina, { immediate: true });
       const ingesteld = computed(() => !!(inst.value.queryUrl && inst.value.devopsUrl && (SESSIE || inst.value.token)));
       const basis = () => inst.value.devopsUrl;
 
@@ -1033,7 +1117,7 @@ function start() {
       const gantt = computed(() => maakGantt(metWerk.value, alleSprints.value, inst.value.kwartalen, teamAan, teamNaam, inst.value.druk));
       const ganttRijen = computed(() => rijen.value.map(r => ({ r, c: gantt.value.cellen.get(r.sleutel) || {} })));
       const kwartaalTekst = computed(() => ([...inst.value.kwartalen].sort().map(q => 'Q' + q).join(', ') || 'geen kwartaal') + ' ' + GANTT_JAAR);
-      const legenda = [{ kleur: LICHTGROEN, tekst: 't/m 3' }, { kleur: DONKERGROEN, tekst: 't/m 8' }, { kleur: LICHTROOD, tekst: 'meer dan 8' }, { kleur: 'color-mix(in srgb, #e5484d 12%, var(--vlak))', tekst: 'rij zonder effort of sprint' }];
+      const legenda = [{ kleur: 'var(--licht)', tekst: 't/m 3' }, { kleur: 'var(--midden)', tekst: 't/m 8' }, { kleur: 'var(--zwaar)', tekst: 'meer dan 8' }, { kleur: 'color-mix(in srgb, var(--rood) 13%, var(--vlak))', tekst: 'rij zonder effort of sprint' }];
 
       function kiesTab(t) {
         tab.value = t;
@@ -1510,7 +1594,8 @@ function start() {
 
       return {
         kort, sprintTekst, sprintOptie,
-        tab, kiesTab, gantt, ganttRijen, TEAMLOOS, ELDERS, standaardDruk: () => { invoer.value.druk = JSON.parse(JSON.stringify(DRUKTE)); }, kwartaalTekst, GANTT_JAAR, legenda, naarWork, DONKERGROEN,
+        tab, kiesTab, gantt, ganttRijen, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
+        standaardDruk: () => { const { druk, leeg } = STIJLEN[invoer.value.stijl]; invoer.value.druk = { grenzen: [...DRUKTE], kleuren: [...druk], leeg }; }, kwartaalTekst, GANTT_JAAR, legenda, naarWork,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw, metHuidige,
         reviewed, wisselReviewed, kleurVoor,
         keuzes, veldEffort, veldSprint, effortFout, sprintOpties, zet, isGroepType,
