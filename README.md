@@ -417,7 +417,7 @@ Alle scripts kennen `--help`; de scripts die iets veranderen, kennen `-n` om eer
 
 ## work.html: workitems uit Azure DevOps
 
-Een pagina met de workitems uit een DevOps-query: links de lijst per epic, feature en workitem met de totalen in Effort, rechts de Description, Effort en Sprint van het gekozen item, die je kunt aanpassen en met één Save opslaan. Het is één bestand zonder installatie:
+Een pagina met de workitems uit een DevOps-query: links de lijst per epic, feature en workitem met de totalen in Effort, rechts de Title, Description, Effort en Sprint van het gekozen item, die je kunt aanpassen en met één Save opslaan. Het is één bestand zonder installatie:
 
 ```bash
 start ~/gitTooling/work.html
@@ -436,9 +436,12 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 
 **Zonder token.** Onder het tandwiel staat een snelkoppeling "Work". Sleep die naar je bladwijzerbalk (Edge of Chrome), open je query in DevOps en klik erop. De pagina opent in een nieuw tabblad, neemt de query van de pagina waar je was en gebruikt je aanmelding bij DevOps. Liever de console? Plak de inhoud van `work-console.js` in de console van een DevOps-pagina; met `clip < ~/gitTooling/work-console.js` staat die op je klembord. Na een nieuwe versie van `work.html` sleep je de snelkoppeling opnieuw.
 
+De lange string in `work-console.js` is `work.html` met de drie bibliotheken, ingepakt met gzip en base64. `node unobfuscate.js` maakt er het leesbare `work-console-unzipped.js` van. `node unobfuscate.js --controleer` vergelijkt de bibliotheken met de officiële packages op npm, en de eigen code met `work.html`. Bovenin `unobfuscate.js` staat welke packages en versies het zijn en hoe je het met de hand controleert. Komt er een nieuwe versie van een bibliotheek in `work.html`, pas dan ook de lijst in `unobfuscate.js` aan.
+
 `work-console.js` is gemaakt door `work.html`: pas het niet met de hand aan, maar vervang na een wijziging in `work.html` de inhoud door wat de knop "Code voor de console kopiëren" geeft.
 
 - Klik op de Description om die te bewerken; links erin openen gewoon. De comments staan eronder, de nieuwste bovenaan (alleen lezen).
+- Klik op de titel boven de Description om die aan te passen. Hij gaat mee met dezelfde Save; Enter in de titel slaat ook op.
 - Klik op een rij voor de Description; klik op het id om het item in DevOps te openen. De kleur voor het id is het type (de naam staat in de tooltip).
 - Het totaal van een feature is de som van de workitems eronder, dat van een epic de som van zijn features. Effort die op de epic of feature zelf staat, telt niet mee.
 - Alleen workitems uit de query tellen mee. Bovenliggende items die niet in de query zitten, haalt de pagina er zelf bij.

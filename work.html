@@ -113,6 +113,10 @@
   .vast { position: sticky; top: 0; z-index: 1; background: var(--vlak); }
   .titelbalk { padding: 12px 20px; border-bottom: 1px solid var(--lijn); }
   .titelbalk h2 { margin: 0; color: var(--titel); font-size: 18px; }
+  /* Ziet eruit als een kop, tot je erop klikt. */
+  .inhoud .titelveld { min-height: 0; display: block; width: calc(100% + 16px); margin: 1px -8px -5px; padding: 3px 7px; resize: none; overflow: hidden; border: 1px solid transparent; border-radius: 4px; background: none; font: 600 18px/1.45 var(--letter); color: var(--titel); }
+  .titelveld:hover:not(:disabled), .titelveld:focus { border-color: var(--lijn); }
+  .titelveld[aria-invalid=true] { border-color: var(--fout); }
   .balk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--lijn); }
   .balk label { color: var(--zacht); }
   .balk label + label { margin-left: 12px; }
@@ -366,7 +370,9 @@
         <div class="vast">
         <div class="titelbalk">
           <span class="soort" :style="{ '--kleur': kleur(detail.type) }">{{ detail.type }} {{ detail.id }}</span>
-          <h2>{{ detail.titel }}</h2>
+          <textarea v-if="detail.geladen" v-model="veldTitel" class="titelveld" rows="1" maxlength="255" aria-label="Title" :disabled="opslaanBezig" :aria-invalid="titelFout"
+                    :title="titelFout ? 'De title mag niet leeg zijn' : 'Klik om de title aan te passen'" @input="zet('titel', veldTitel)" @keydown.enter.prevent="slaOp(false)"></textarea>
+          <h2 v-else>{{ detail.titel }}</h2>
         </div>
         <div v-if="detail.fout" class="melding" role="alert">{{ detail.fout }}</div>
         <template v-if="detail.geladen">
@@ -385,7 +391,7 @@
               </select></label>
             <span class="acties" :class="{ weg: !gewijzigd }">
               <button @click="annuleer" :disabled="!gewijzigd || opslaanBezig">Cancel</button>
-              <button class="hoofd" @click="slaOp(false)" :disabled="!gewijzigd || opslaanBezig || effortFout">Save</button>
+              <button class="hoofd" @click="slaOp(false)" :disabled="!gewijzigd || opslaanBezig || effortFout || titelFout">Save</button>
             </span>
             <button class="pill" :aria-pressed="reviewed.has(detail.id)" @click="wisselReviewed(detail.id)" title="Markeert dit item als af, alleen in deze browser">{{ reviewed.has(detail.id) ? '✓ ' : '' }}reviewed ok</button>
             <span class="wijziging" role="status">{{ opslaanBezig ? 'Opslaan…' : gewijzigd ? 'Niet opgeslagen' : detail.opgeslagen ? 'Opgeslagen' : '' }}</span>
@@ -1408,9 +1414,9 @@ function start() {
       const kleur = type => ({ Epic: '#e06c00', Feature: '#773b93', Bug: '#cc293d', Task: '#c9a400' })[type] || '#009ccc';
       const link = w => `${basis()}/${encodeURIComponent(w.project)}/_workitems/edit/${w.id}`;
 
-      // --- het gekozen item: Description, Effort en Sprint ---
-      // concepten: id -> { nieuw, bron, rev, vorm }. `nieuw` heeft alleen de gewijzigde velden (tekst, effort, sprint);
-      // `bron` heeft alle drie zoals ze waren in de versie (rev) waarop de wijziging is gebaseerd.
+      // --- het gekozen item: Title, Description, Effort en Sprint ---
+      // concepten: id -> { nieuw, bron, rev, vorm }. `nieuw` heeft alleen de gewijzigde velden (titel, tekst, effort, sprint);
+      // `bron` heeft ze alle vier zoals ze waren in de versie (rev) waarop de wijziging is gebaseerd.
       // Wie van item wisselt of vernieuwt, houdt zijn wijziging.
       const gekozenId = ref(null), detail = ref(null), concepten = reactive(new Map()), opslaanId = ref(null);
       const brontekst = ref(''), voorbeeld = ref(true);
@@ -1419,8 +1425,10 @@ function start() {
       const opslaanBezig = computed(() => !!detail.value && opslaanId.value === detail.value.id);
       let volgnummer = 0, beginstand = '';
 
-      const veldEffort = ref(''), veldSprint = ref(''), keuzes = ref({ metEffort: true, sprints: [] });
+      const veldTitel = ref(''), veldEffort = ref(''), veldSprint = ref(''), keuzes = ref({ metEffort: true, sprints: [] });
       const effortFout = computed(() => leesEffort(veldEffort.value) === undefined);
+      const titelVan = tekst => tekst.replace(/\s+/g, ' ').trim(); // één regel, ook na plakken
+      const titelFout = computed(() => !titelVan(veldTitel.value));
       // De ingevulde sprint staat altijd in de lijst, ook als de sprints nog niet zijn opgehaald.
       const metHuidige = (sprints, nu) => sprints.some(p => p.pad === nu) ? sprints : [{ pad: nu }, ...sprints];
       const sprintOpties = computed(() => metHuidige(keuzes.value.sprints, veldSprint.value));
@@ -1479,7 +1487,7 @@ function start() {
 
       function bronVan(werkitem) {
         const { effort, sprintPad } = naarItem(werkitem, inst.value);
-        return { tekst: werkitem.fields[VELD_TEKST] || '', effort, sprint: sprintPad };
+        return { titel: werkitem.fields['System.Title'], tekst: werkitem.fields[VELD_TEKST] || '', effort, sprint: sprintPad };
       }
 
       function vul(el, html, bewerkbaar = false) {
@@ -1492,6 +1500,7 @@ function start() {
         const d = detail.value, { nieuw = {} } = concepten.get(d.id) || {};
         const tekst = nieuw.tekst ?? d.bron.tekst;
         brontekst.value = tekst;
+        veldTitel.value = nieuw.titel ?? d.bron.titel;
         veldEffort.value = nieuw.effort ?? effortTekst(d.bron.effort);
         veldSprint.value = nieuw.sprint ?? d.bron.sprint;
         await nextTick();
@@ -1514,7 +1523,7 @@ function start() {
         const d = detail.value;
         d.opgeslagen = false;
         const c = concepten.get(d.id) || { nieuw: {}, bron: d.bron, rev: d.rev, vorm: d.vorm };
-        const zelfde = veld === 'tekst' ? waarde === beginstand : veld === 'effort' ? leesEffort(waarde) === d.bron.effort : waarde === d.bron.sprint;
+        const zelfde = veld === 'titel' ? waarde === d.bron.titel || titelVan(waarde) === d.bron.titel : veld === 'tekst' ? waarde === beginstand : veld === 'effort' ? leesEffort(waarde) === d.bron.effort : waarde === d.bron.sprint;
         const nieuw = { ...c.nieuw, [veld]: waarde };
         if (zelfde) delete nieuw[veld];
         if (Object.keys(nieuw).length) concepten.set(d.id, { ...c, nieuw });
@@ -1563,6 +1572,7 @@ function start() {
       // Alleen de gewijzigde velden, samen in één aanroep: DevOps slaat ze allemaal op, of geen.
       function wijzigingen({ nieuw, bron, vorm }) {
         const uit = [], veld = (naam, value) => uit.push({ op: 'add', path: `/fields/${naam}`, value });
+        if ('titel' in nieuw) veld('System.Title', titelVan(nieuw.titel));
         if ('tekst' in nieuw) {
           veld(VELD_TEKST, nieuw.tekst);
           // Zonder deze regel zet DevOps Markdown om naar HTML.
@@ -1579,7 +1589,7 @@ function start() {
 
       async function slaOp(overschrijf) {
         const id = detail.value.id, c = concepten.get(id);
-        if (!c || opslaanId.value || effortFout.value) return;
+        if (!c || opslaanId.value || effortFout.value || titelFout.value) return;
         const bijDitItem = wijziging => { if (detail.value && detail.value.id === id) detail.value = { ...detail.value, ...wijziging }; };
         const patch = rev => vraagJson(inst.value, itemUrl(id), {
           method: 'PATCH',
@@ -1602,7 +1612,7 @@ function start() {
             const nuBron = bronVan(nu), andereVorm = 'tekst' in c.nieuw && bepaalVorm(nu) !== c.vorm;
             const botst = Object.keys(c.nieuw).filter(v => nuBron[v] !== c.bron[v]);
             if (botst.length && !overschrijf) {
-              bijDitItem({ conflict: botst.map(v => ({ tekst: 'Description', effort: 'Effort', sprint: 'Sprint' })[v]).join(', ') });
+              bijDitItem({ conflict: botst.map(v => ({ titel: 'Title', tekst: 'Description', effort: 'Effort', sprint: 'Sprint' })[v]).join(', ') });
               return;
             }
             if (andereVorm) throw new ApiFout('De Description is intussen omgezet tussen HTML en Markdown. Kopieer je tekst, klik op Cancel en vernieuw de pagina.');
@@ -1711,7 +1721,7 @@ function start() {
         standaardDruk: () => { const { druk, leeg } = STIJLEN[invoer.value.stijl]; invoer.value.druk = { grenzen: [...DRUKTE], kleuren: [...druk], leeg }; }, kwartaalTekst, GANTT_JAAR, legenda, naarWork,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw, metHuidige,
         reviewed, wisselReviewed, kleurVoor,
-        keuzes, veldEffort, veldSprint, effortFout, sprintOpties, zet, isGroepType,
+        keuzes, veldTitel, titelFout, veldEffort, veldSprint, effortFout, sprintOpties, zet, isGroepType,
         ingesteld, bezig, fout, stand, rijen, dicht, laad, klap, kleur, link, getal,
         gekozenId, detail, concepten, gewijzigd, opslaanBezig, brontekst, voorbeeld, editor, bron, weergave, repro, reacties, vulReactie, toonVoorbeeld, bewerk, klikWeergave,
         kies, opInvoer, annuleer, slaOp, weerAfbeelding, openLink,
@@ -1726,7 +1736,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else start();
 </script>
 
-<!-- Bibliotheken, ongewijzigd overgenomen van npm. Niet aanpassen. -->
+<!-- Bibliotheken van npm, ongewijzigd op de regel met sourceMappingURL na. Niet aanpassen. Controleren: zie unobfuscate.js. -->
 <!-- vue 3.5.48 (MIT) -->
 <script class="bibliotheek">
 /**
