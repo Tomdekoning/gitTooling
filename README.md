@@ -417,7 +417,7 @@ Alle scripts kennen `--help`; de scripts die iets veranderen, kennen `-n` om eer
 
 ## work.html: workitems uit Azure DevOps
 
-Een pagina met de workitems uit een DevOps-query: links de lijst per epic, feature en workitem met de totalen in Effort, rechts de Description van het gekozen item, die je kunt aanpassen en opslaan. Het is één bestand zonder installatie:
+Een pagina met de workitems uit een DevOps-query: links de lijst per epic, feature en workitem met de totalen in Effort, rechts de Description, Effort en Sprint van het gekozen item, die je kunt aanpassen en met één Save opslaan. Het is één bestand zonder installatie:
 
 ```bash
 start ~/gitTooling/work.html
@@ -446,7 +446,7 @@ De instellingen staan in localStorage van je browser, ook het token, en dat is d
 - Pijltje omhoog en omlaag kiezen het vorige en volgende item. Zoek op een deel van de titel; elke Enter springt naar de volgende treffer.
 - De + bij een epic maakt een workitem onder die epic aan, met hetzelfde gebied en dezelfde sprint. Valt het buiten je query, dan blijft het staan (grijs) tot je de pagina sluit.
 - Een oranje stip is een wijziging die nog niet is opgeslagen. Die blijft staan als je een ander item kiest of vernieuwt, maar niet als je de pagina sluit.
-- Heeft iemand anders de Description intussen gewijzigd, dan slaat Save niets op en vraagt de pagina wat je wilt.
+- Heeft iemand anders een veld dat jij aanpaste intussen ook gewijzigd, dan slaat Save niets op en vraagt de pagina wat je wilt.
 - Een Description in Markdown blijft Markdown. Afbeeldingen toevoegen kan alleen in DevOps zelf.
 
 ## Problemen
