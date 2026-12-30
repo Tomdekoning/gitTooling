@@ -164,6 +164,8 @@
   /* Zonder effort of sprint: een doorschijnend rood over de hele rij. Gemengd met het vlak, want de titelkolom moet dekken bij het scrollen. */
   .ganttrij.mist, .ganttrij.mist .label { background: color-mix(in srgb, #e5484d 12%, var(--vlak)); }
   .blok.zonder { grid-column: 2 / -1; justify-self: start; color: var(--tekst); background: none; border: 1px dashed var(--zacht); }
+  /* In een sprint zonder teamcode: alleen het id rood. */
+  .ganttrij.teamloos .label a { align-self: stretch; display: flex; align-items: center; width: 86px; margin: 0 8px 0 -20px; padding-left: 20px; background: #d32f2f; color: #fff; }
   .label .titel { color: var(--zacht); overflow: hidden; text-overflow: ellipsis; }
   .legenda { gap: 12px; font-size: 12px; color: var(--zacht); }
   .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
@@ -175,8 +177,6 @@
   .zwaarte { grid-column: 2 / -1; align-self: stretch; }
   .baan { grid-column: 2 / -1; align-self: stretch; background: linear-gradient(90deg, var(--lijn) 1px, transparent 1px) 0 0 / calc(100% / var(--n)) 100%; }
   .buitenkwartaal { margin: 0; padding: 6px 20px; position: sticky; left: 0; width: max-content; font-size: 12px; color: var(--zacht); }
-  .teamloos { width: auto; max-width: 100vw; font-weight: 600; color: var(--tekst); }
-  .teamloos button { margin: 0 6px 4px 0; padding: 1px 8px; }
   .blok { margin: 3px 4px; padding: 1px 8px; border: 0; font-weight: 600; font-variant-numeric: tabular-nums; color: #16311f; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 72%, #fff)); }
   .blok.donker { color: #fff; background: linear-gradient(90deg, var(--blok), color-mix(in srgb, var(--blok) 85%, #fff)); }
   .blok.geen { color: var(--zacht); background: none; border: 1px dashed var(--zacht); }
@@ -227,7 +227,7 @@
   <div><div v-if="fout" class="melding" role="alert">{{ fout }}</div></div>
 
   <section v-if="tab === 'Gantt'" class="gantt" aria-label="Gantt">
-    <div v-if="!gantt.rijen.length && !gantt.zonderTeam.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : 'Geen workitems in ' + kwartaalTekst + '. Kies andere kwartalen of teams in de instellingen, of controleer of de sprints in DevOps een begin- en einddatum hebben.' }}</div>
+    <div v-if="!gantt.rijen.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : 'Geen workitems in ' + kwartaalTekst + '. Kies andere kwartalen of teams in de instellingen, of controleer of de sprints in DevOps een begin- en einddatum hebben.' }}</div>
     <div v-else class="vel" :style="{ '--n': gantt.kolommen.length || 1 }">
       <div class="ganttkop">
         <div class="ganttrij">
@@ -241,11 +241,10 @@
         </div>
       </div>
       <p v-if="gantt.buiten" class="buitenkwartaal">{{ gantt.buiten === 1 ? '1 workitem staat' : gantt.buiten + ' workitems staan' }} niet in een sprint van de gekozen teams in {{ kwartaalTekst }}.</p>
-      <p v-if="gantt.zonderTeam.length" class="buitenkwartaal teamloos">In een sprint zonder teamcode, dus zonder kolom: <button v-for="w in gantt.zonderTeam" :key="w.id" :title="w.titel + '\n' + w.sprintPad + '\nKlik om te openen in Work'" @click="naarWork(w.id)">{{ w.id }}</button></p>
-      <div v-for="r in gantt.rijen" :key="r.item.id" class="ganttrij" :class="{ mist: r.mist }">
+      <div v-for="r in gantt.rijen" :key="r.item.id" class="ganttrij" :class="{ mist: r.mist, teamloos: r.kolom === TEAMLOOS }">
         <div class="label"><a :href="link(r.item)" target="_blank" rel="noopener noreferrer" title="Openen in DevOps">{{ r.item.id }}</a><span class="titel" :title="r.item.titel">{{ kort(r.item.titel) }}</span></div>
         <div class="baan"></div>
-        <button v-if="r.kolom < 0" class="blok zonder" @click="naarWork(r.item.id)" :title="r.item.titel + '\nKlik om te openen in Work'">Geen sprint, {{ r.item.effort === null ? 'geen effort' : 'effort ' + (getal(r.item.effort) || 0) }}</button>
+        <button v-if="r.kolom < 0" class="blok zonder" @click="naarWork(r.item.id)" :title="r.item.titel + '\nKlik om te openen in Work'">{{ r.kolom === TEAMLOOS ? 'Geen teamcode: ' + r.item.sprint : 'Geen sprint' }}, {{ r.item.effort === null ? 'geen effort' : 'effort ' + (getal(r.item.effort) || 0) }}</button>
         <button v-else class="blok" :class="{ donker: r.kleur === DONKERGROEN, geen: r.item.effort === null }" :style="{ gridColumn: r.kolom + 2, '--blok': r.kleur }" @click="naarWork(r.item.id)"
                 :title="r.item.titel + '\nEffort: ' + (getal(r.item.effort) || 'niet ingevuld') + '\nKlik om te openen in Work'">{{ getal(r.item.effort) || '–' }}</button>
       </div>
@@ -427,6 +426,12 @@
         <span v-for="(g, i) in invoer.gereed.grenzen" :key="i"><input type="color" v-model="invoer.gereed.kleuren[i]" :aria-label="'Kleur ' + (i + 1)"> t/m <input type="number" min="0" v-model.number="invoer.gereed.grenzen[i]" :aria-label="'Regels voor kleur ' + (i + 1)"></span>
         <span><input type="color" v-model="invoer.gereed.kleuren[3]" aria-label="Kleur 4"> daarboven, en reviewed ok</span>
       </fieldset>
+      <fieldset class="gereed druk">
+        <legend>Kleurverdeling in de Gantt: effort van een sprint in % van het gemiddelde</legend>
+        <span><input type="color" v-model="invoer.druk.leeg" aria-label="Kleur zonder effort"> geen effort</span>
+        <span v-for="(g, i) in invoer.druk.grenzen" :key="i"><input type="color" v-model="invoer.druk.kleuren[i]" :aria-label="'Kleur sprint ' + (i + 1)"> {{ ['tot', 'bij', 'bij', 'vanaf'][i] }} <input type="number" min="0" v-model.number="invoer.druk.grenzen[i]" :aria-label="'Procent voor kleur ' + (i + 1)"> %</span>
+        <button type="button" @click="standaardDruk">Standaard</button>
+      </fieldset>
       <div v-if="!sessie" class="zonder">
         <b>Liever zonder token?</b> Sleep deze snelkoppeling naar je bladwijzerbalk:
         <a v-if="snelkoppeling" class="sleep" :href="snelkoppeling" @click.prevent>Work</a>
@@ -470,6 +475,7 @@ function leesInstellingen() {
     teams: s.teams || {}, // code -> { naam, aan }; `aan` alleen als het afwijkt van de standaard
     gereed: s.gereed?.grenzen?.length === 3 && s.gereed?.kleuren?.length === 4 ? s.gereed
       : { grenzen: [3, 10, 15], kleuren: ['#e5484d', '#f08c2e', '#ecd01c', '#30a46c'] },
+    druk: s.druk?.grenzen?.length === 4 && s.druk?.kleuren?.length === 4 && s.druk.leeg ? s.druk : JSON.parse(JSON.stringify(DRUKTE)),
   };
 }
 
@@ -691,14 +697,16 @@ async function haalSprints(inst, project) {
 const LICHTGROEN = '#a3dfb6', DONKERGROEN = '#1f7d47', LICHTROOD = '#f5a9a9';
 const kleurBijEffort = n => n === null ? 'transparent' : n <= 3 ? LICHTGROEN : n <= 8 ? DONKERGROEN : LICHTROOD;
 
-// Kleur van een sprint: zijn effort ten opzichte van het gemiddelde van de sprints waarin iets gepland is.
-// Tot de helft lichtgroen, gemiddeld geel, dan oranje, vanaf anderhalf keer lichtrood. Niets gepland is fel rood.
-const DRUKTE = [[0.5, '#30a46c'], [1, '#f5d90a'], [1.25, '#f76b15'], [1.5, '#e5484d']];
-function kleurBijDrukte(totaal, gemiddeld) {
-  if (!totaal) return 'rgb(229 40 45 / .8)';
-  const n = Math.min(1.5, Math.max(0.5, totaal / gemiddeld));
-  const i = Math.max(1, DRUKTE.findIndex(d => n <= d[0])), [a, ka] = DRUKTE[i - 1], [b, kb] = DRUKTE[i];
-  return `color-mix(in srgb, color-mix(in srgb, ${kb} ${Math.round(100 * (n - a) / (b - a))}%, ${ka}) 38%, transparent)`;
+// Kleur van een sprint: zijn effort in procenten van het gemiddelde van de sprints waarin iets gepland is.
+// Tussen twee grenzen lopen de kleuren in elkaar over. Doorschijnend, behalve het drukste uiteinde.
+const DRUKTE = { grenzen: [50, 100, 125, 150], kleuren: ['#30a46c', '#f5d90a', '#f76b15', '#e5282d'], leeg: '#7c4fd0' };
+const doorschijnend = (kleur, deel) => `color-mix(in srgb, ${kleur} ${deel}%, transparent)`;
+function kleurBijDrukte(procent, { grenzen, kleuren }) {
+  const stap = kleuren.map((k, i) => doorschijnend(k, i === kleuren.length - 1 ? 80 : 38));
+  const i = grenzen.findIndex(g => procent <= g);
+  if (i === 0) return stap[0];
+  if (i < 0) return stap.at(-1);
+  return `color-mix(in srgb, ${stap[i]} ${Math.round(100 * (procent - grenzen[i - 1]) / (grenzen[i] - grenzen[i - 1]))}%, ${stap[i - 1]})`;
 }
 
 const GANTT_JAAR = 2027;
@@ -715,36 +723,43 @@ function inKwartalen(s, kwartalen) {
   return !!q && s.pad.includes(String(GANTT_JAAR)) && kwartalen.includes(Number(q[1]));
 }
 
-// Rijen: de workitems, op volgorde van sprint; bovenaan die nog geen sprint hebben (kolom -1). Kolommen: de sprints in de gekozen kwartalen.
-function maakGantt(alleRijen, sprints, kwartalen, teamAan, teamNaam) {
+const GEEN_SPRINT = -1, TEAMLOOS = -2; // in plaats van het nummer van een kolom
+
+// Rijen: de workitems, op volgorde van sprint; bovenaan zonder sprint, onderaan in een sprint zonder teamcode.
+// Kolommen: de sprints in de gekozen kwartalen.
+function maakGantt(alleRijen, sprints, kwartalen, teamAan, teamNaam, druk) {
   // Epics en features niet; een taak onder een pbi alleen als die zelf effort heeft.
   const alle = alleRijen.filter(r => r.item && !r.isGroep && (r.item.effort !== null || !r.onderWerk)).map(r => r.item);
-  // Alleen sprints van een aangevinkt team. Wat in een sprint zonder teamcode staat, noemt de pagina apart.
+  // Alleen sprints van een aangevinkt team. Wat in een sprint zonder teamcode staat, komt onderaan.
   // Gebruikt geen enkele sprint een teamcode, dan staan de gebruikte er met hun buren.
   const inPeriode = sprints.filter(s => inKwartalen(s, kwartalen)).map(s => ({ ...s, ...ontleedSprint(s.pad) }));
   const metTeams = sprints.some(s => ontleedSprint(s.pad).code);
   const gebruikt = new Set(alle.map(w => w.sprintPad)), ouders = new Set(inPeriode.filter(s => gebruikt.has(s.pad)).map(s => s.ouder));
   const lijst = inPeriode.filter(s => metTeams ? s.code && teamAan(s.code) : gebruikt.has(s.pad) || ouders.has(s.ouder));
   const teamloos = new Set(metTeams ? inPeriode.filter(s => !s.code).map(s => s.pad) : []);
-  const zonderTeam = alle.filter(w => teamloos.has(w.sprintPad));
   if (lijst.every(s => s.start)) lijst.sort((a, b) => a.start.localeCompare(b.start) || a.code.localeCompare(b.code));
 
   const dag = d => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const kolommen = lijst.map(s => ({ ...s, kop: s.code && s.nr ? `S${s.nr}` : s.kort, team: s.code && [s.code.slice(-4), teamNaam(s.code)].filter(Boolean).join(' '), periode: s.start && s.einde ? `${dag(s.start)} – ${dag(s.einde)}` : '', totaal: 0 }));
-  const items = alle.filter(w => !w.sprint || lijst.some(s => s.pad === w.sprintPad));
+  const items = alle.filter(w => !w.sprint || teamloos.has(w.sprintPad) || lijst.some(s => s.pad === w.sprintPad));
 
   const index = new Map(kolommen.map((k, i) => [k.pad, i]));
   const rijen = items.map(item => {
-    const kolom = item.sprint ? index.get(item.sprintPad) : -1;
+    const kolom = !item.sprint ? GEEN_SPRINT : teamloos.has(item.sprintPad) ? TEAMLOOS : index.get(item.sprintPad);
     if (kolom >= 0) kolommen[kolom].totaal += item.effort || 0;
-    return { item, kolom, mist: kolom < 0 || item.effort === null, kleur: kleurBijEffort(item.effort) };
-  }).sort((a, b) => a.kolom - b.kolom);
+    return { item, kolom, mist: kolom === GEEN_SPRINT || item.effort === null, kleur: kleurBijEffort(item.effort) };
+  }).sort((a, b) => (a.kolom === TEAMLOOS) - (b.kolom === TEAMLOOS) || a.kolom - b.kolom);
 
   // Elke sprint zijn eigen kleur, met een zachte overgang naar de sprint ernaast.
   const gepland = kolommen.filter(k => k.totaal), gemiddeld = gepland.reduce((t, k) => t + k.totaal, 0) / gepland.length;
-  const punten = kolommen.map((k, i) => `${kleurBijDrukte(k.totaal, gemiddeld)} ${((i + 0.2) / kolommen.length * 100).toFixed(2)}% ${((i + 0.8) / kolommen.length * 100).toFixed(2)}%`);
+  const punten = kolommen.map((k, i) => {
+    const op = deel => ((i + deel) / kolommen.length * 100).toFixed(2) + '%';
+    // Niets gepland: licht van binnen, donker naar buiten.
+    if (!k.totaal) return `${doorschijnend(druk.leeg, 85)} ${op(0.02)}, ${doorschijnend(druk.leeg, 25)} ${op(0.5)}, ${doorschijnend(druk.leeg, 85)} ${op(0.98)}`;
+    return `${kleurBijDrukte(100 * k.totaal / gemiddeld, druk)} ${op(0.2)} ${op(0.8)}`;
+  });
   const verloop = punten.length ? `linear-gradient(90deg, ${punten.join(', ')})` : '';
-  return { rijen, kolommen, verloop, zonderTeam, buiten: alle.length - items.length - zonderTeam.length };
+  return { rijen, kolommen, verloop, buiten: alle.length - items.length };
 }
 
 async function heeftVeld(inst, project, type, veld) {
@@ -977,7 +992,7 @@ function start() {
 
       // --- tabs en gantt ---
       const tab = ref('Work'), alleSprints = ref([]);
-      const gantt = computed(() => maakGantt(metWerk.value, alleSprints.value, inst.value.kwartalen, teamAan, teamNaam));
+      const gantt = computed(() => maakGantt(metWerk.value, alleSprints.value, inst.value.kwartalen, teamAan, teamNaam, inst.value.druk));
       const kwartaalTekst = computed(() => ([...inst.value.kwartalen].sort().map(q => 'Q' + q).join(', ') || 'geen kwartaal') + ' ' + GANTT_JAAR);
       const legenda = [{ kleur: LICHTGROEN, tekst: 't/m 3' }, { kleur: DONKERGROEN, tekst: 't/m 8' }, { kleur: LICHTROOD, tekst: 'meer dan 8' }, { kleur: 'color-mix(in srgb, #e5484d 12%, var(--vlak))', tekst: 'rij zonder effort of sprint' }];
 
@@ -1425,6 +1440,7 @@ function start() {
           const ingevuld = { ...velden, devopsUrl: ontleedQueryUrl(velden.queryUrl, velden.devopsUrl).basis };
           const g = ingevuld.gereed.grenzen;
           if (!g.every((n, i) => Number.isInteger(n) && n >= 0 && (i === 0 || n > g[i - 1]))) throw new Error('De aantallen regels bij Readiness moeten oplopen, bijvoorbeeld 3, 10 en 15.');
+          if (!ingevuld.druk.grenzen.every((n, i, d) => Number.isFinite(n) && n >= 0 && (i === 0 || n > d[i - 1]))) throw new Error('De percentages bij Kleurverdeling moeten oplopen, bijvoorbeeld 50, 100, 125 en 150.');
           for (const t of teamLijst) {
             const team = { ...(t.naam.trim() && { naam: t.naam.trim() }), ...(t.aan !== t.standaard && { aan: t.aan }) };
             if (Object.keys(team).length) ingevuld.teams[t.code] = team;
@@ -1455,7 +1471,7 @@ function start() {
 
       return {
         kort, sprintTekst, sprintOptie,
-        tab, kiesTab, gantt, kwartaalTekst, GANTT_JAAR, legenda, naarWork, DONKERGROEN,
+        tab, kiesTab, gantt, TEAMLOOS, standaardDruk: () => { invoer.value.druk = JSON.parse(JSON.stringify(DRUKTE)); }, kwartaalTekst, GANTT_JAAR, legenda, naarWork, DONKERGROEN,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw, metHuidige,
         reviewed, wisselReviewed, kleurVoor,
         keuzes, veldEffort, veldSprint, effortFout, sprintOpties, zet, isGroepType,
