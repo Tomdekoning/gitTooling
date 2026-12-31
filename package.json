@@ -1,0 +1,13 @@
+{
+  "name": "gittooling-work-console",
+  "private": true,
+  "description": "Bouwt work-console.js uit work.html, met versluierde eigen code.",
+  "scripts": {
+    "build": "node maak-console.js",
+    "controleer": "node unobfuscate.js --controleer"
+  },
+  "devDependencies": {
+    "playwright": "1.49.1",
+    "terser": "^5.51.4"
+  }
+}
