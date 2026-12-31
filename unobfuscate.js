@@ -17,7 +17,8 @@
  *            5. de eigen code uit work.html (het blok <script id="work-app">), versluierd met terser (zie obfusceer.js)
  *
  *            6. de splash bij het starten: eerst de beelden (WebP in base64, uit splash/beelden.json), dan
- *               splash/splash.js, versluierd met terser. Deel 6 zit niet in de code die de knop in de instellingen geeft.
+ *               splash/splash.js, versluierd met terser. Deel 6 ontbreekt in
+ *               work-console-zonder-splash.js en in de code die de knop in de instellingen geeft.
  *
  * WELKE PACKAGES ZITTEN ERIN?
  *   Precies drie, alle drie van npm. Meer wordt er niet gebruikt en er wordt niets van een CDN geladen.
@@ -50,6 +51,7 @@
  *   ingepakte code uitgevoerd. In het resultaat staat elk deel onder een eigen kop. Het werkt ook: je kunt het in
  *   plaats van work-console.js in de console plakken.
  *   Andere bestanden: node unobfuscate.js <invoer> <uitvoer>
+ *   De versie zonder splash: node unobfuscate.js work-console-zonder-splash.js, en zo ook met --controleer erachter.
  *
  * HOE CONTROLEER JE HET?
  *   1. Automatisch:
@@ -180,7 +182,8 @@ async function controleer({ css, js }, registry) {
   } catch (e) {
     console.log('      de eigen code is niet gecontroleerd: ' + e.message);
   }
-  if (js[5]) {
+  if (!js[5]) console.log('      dit is de versie zonder splash');
+  else {
     try {
       meld(await require('./obfusceer').splashCode() === js[5], 'de splash komt overeen met de map splash');
     } catch (e) {
