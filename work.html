@@ -69,6 +69,7 @@
   .tabs button { font-size: 15px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 5px 10px 3px; color: color-mix(in srgb, var(--opmerk) 78%, var(--merk)); }
   .tabs button:hover:not(:disabled) { color: var(--opmerk); border-color: transparent; }
   .tabs button[aria-selected=true], .tabs button[aria-selected=true]:hover { border-bottom-color: var(--knop); color: var(--opmerk); font-weight: 600; }
+  header .export { margin-left: auto; }
   header .stand { color: color-mix(in srgb, var(--opmerk) 78%, var(--merk)); }
   .tandwiel { padding: 5px 8px; display: flex; }
   .melding { padding: 8px 16px; background: var(--foutvlak); color: var(--fout); white-space: pre-line; }
@@ -302,6 +303,7 @@
     </nav>
     <span class="stand" role="status">{{ stand }}</span>
     <button @click="laad" :disabled="bezig || !ingesteld || verplaatsen.size > 0" title="Haal de query opnieuw op uit DevOps">{{ bezig ? 'Bezig…' : 'Vernieuwen' }}</button>
+    <button class="export" @click="exporteer" :disabled="bezig || !rijen.length" title="Download alle epics en workitems uit deze lijst als tekstbestand, bijvoorbeeld om er met Copilot een Excel van te maken">Export</button>
   </header>
 
   <div><div v-if="fout" class="melding" role="alert">{{ fout }}</div></div>
@@ -1209,6 +1211,32 @@ async function maakSnelkoppeling(sjabloon) {
 }
 
 // ---------- Pagina ----------
+// ---------- Export: epics met hun workitems, als tekst voor Excel of Copilot ----------
+// Verwacht de rijen van de roadmap: alles in de volgorde van de lijst, ook wat ingeklapt is, zonder taken.
+function maakExport(rijen, sprints, teamAan) {
+  const opPad = new Map(sprints.map(s => [s.pad, s])), metTeams = sprints.some(s => ontleedSprint(s.pad).code);
+  const schoon = t => t.replace(/\s+/g, ' ').replace(/\|/g, '/').trim(), dag = d => d ? d.slice(0, 10) : '';
+  const effort = n => n == null ? '' : effortTekst(Math.round(n * 100) / 100);
+  const regels = [
+    'Workitems uit Azure DevOps, om te verwerken in Excel.',
+    'Een regel zonder inspringing is een epic. De ingesprongen regels eronder zijn de workitems van die epic.',
+    'De kolommen zijn gescheiden door |. Een | in een titel is vervangen door /. Datums zijn jjjj-mm-dd. Decimalen hebben een komma.',
+    'Effort van een epic is de som van zijn workitems. Tel epics en workitems dus niet bij elkaar op.',
+    'Start date en end date van een epic: het begin van de eerste en het einde van de laatste sprint waarin een workitem van de gekozen teams staat.',
+    'Een leeg veld betekent: niet ingevuld of niet ingepland.',
+    '', 'Epic title | effort | start date | end date', '    Workitem title | effort | sprint start date', '',
+  ];
+  for (const epic of rijen.filter(r => !r.boven.length)) {
+    const werk = rijen.filter(r => r.item && !r.isGroep && r.boven[0] === epic.sleutel);
+    const telt = pad => { const s = opPad.get(pad), { code } = ontleedSprint(pad); return s?.start && s.einde && (!metTeams || (code && teamAan(code))) ? [s] : []; };
+    const gepland = werk.flatMap(r => telt(r.item.sprintPad)).sort((a, b) => a.start.localeCompare(b.start) || a.einde.localeCompare(b.einde));
+    const som = werk.some(r => r.item.effort !== null) ? werk.reduce((t, r) => t + (r.item.effort || 0), 0) : null;
+    regels.push([schoon(epic.item ? epic.item.titel : epic.titel), effort(som), dag(gepland[0]?.start), dag(gepland.at(-1)?.einde)].join(' | '));
+    for (const { item } of werk) regels.push('    ' + [schoon(item.titel), effort(item.effort), item.sprint ? dag(opPad.get(item.sprintPad)?.start) : ''].join(' | '));
+  }
+  return regels.map(r => r.trimEnd()).join('\r\n') + '\r\n';
+}
+
 function start() {
   // Selectievakjes in Markdown als teken, want invoervelden laat naarFragment niet door.
   marked.use({ renderer: { checkbox: ({ checked }) => (checked ? '☑ ' : '☐ ') } });
@@ -1314,13 +1342,32 @@ function start() {
         if (t === 'Roadmap') laadSprints();
       }
 
-      async function laadSprints() {
+      async function haalAlleSprints() {
         const projecten = [...new Set([...items.value.values()].map(w => w.project))];
+        alleSprints.value = (await Promise.all(projecten.map(p => eenKeer(`sprints ${p}`, () => haalSprints(inst.value, p))))).flat();
+      }
+
+      async function laadSprints() {
         try {
-          alleSprints.value = (await Promise.all(projecten.map(p => eenKeer(`sprints ${p}`, () => haalSprints(inst.value, p))))).flat();
+          await haalAlleSprints();
         } catch (e) {
           if (tab.value === 'Roadmap') fout.value = 'De sprints konden niet worden opgehaald, dus de volgorde kan afwijken. ' + e.message;
         }
+      }
+
+      async function exporteer() {
+        try {
+          await haalAlleSprints(); // meestal al binnen; zonder sprints zijn er geen datums
+        } catch (e) {
+          fout.value = 'Er is niets geëxporteerd, want de sprints konden niet worden opgehaald. ' + e.message;
+          return;
+        }
+        // De BOM vooraan zorgt dat Excel de tekst als UTF-8 leest.
+        const url = URL.createObjectURL(new Blob(['\ufeff' + maakExport(roadmapRijen.value, alleSprints.value, teamAan)], { type: 'text/plain;charset=utf-8' }));
+        const nu = new Date(), twee = n => String(n).padStart(2, '0');
+        const datum = `${nu.getFullYear()}-${twee(nu.getMonth() + 1)}-${twee(nu.getDate())}`;
+        Object.assign(document.createElement('a'), { href: url, download: `workitems-${datum}.txt` }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
       }
 
       // --- slepen in de roadmap: loslaten op een andere sprint slaat meteen op in DevOps ---
@@ -1995,7 +2042,7 @@ function start() {
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw,
         reviewed, wisselReviewed, kleurVoor,
         keuzes, veldTitel, titelFout, veldEffort, veldSprint, effortFout, zet, isGroepType,
-        ingesteld, bezig, fout, stand, rijen, dicht, laad, klap, kleur, link, getal,
+        ingesteld, bezig, fout, stand, rijen, dicht, laad, exporteer, klap, kleur, link, getal,
         gekozenId, detail, concepten, gewijzigd, opslaanBezig, brontekst, voorbeeld, editor, bron, weergave, repro, reacties, vulReactie, toonVoorbeeld, bewerk, klikWeergave,
         kies, opInvoer, annuleer, slaOp, weerAfbeelding, openLink,
         sessie: !!SESSIE, snelkoppeling, gekopieerd, kopieerCode,
