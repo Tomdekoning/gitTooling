@@ -78,6 +78,11 @@
   .rij { display: grid; grid-template-columns: minmax(0, 1fr) 80px 200px 120px; gap: 12px; align-items: center; min-height: 32px; padding: 3px 16px 3px 8px; border-bottom: 1px solid var(--lijn); cursor: pointer; }
   .rij { scroll-margin: 90px 0 0; }
   /* Het item met focus blijft boven het onderste kwart; de ruimte onderaan maakt dat ook voor de laatste rijen mogelijk. */
+  /* Breed scherm: ruimte voor 40 tekens meer titel, ook in de Gantt. Dezelfde grens als BREED in het script. */
+  @media (min-width: 1800px) {
+    .lijst { width: calc(50% + 280px); }
+    .gantt .vel { --label: 920px; }
+  }
   .lijst { scroll-padding-bottom: 25%; }
   .lijst::after { content: ""; display: block; height: 25%; }
   .rij:hover { background: var(--achter); }
@@ -189,9 +194,9 @@
   .extra h3 { font-size: 14px; margin: 0 0 8px; }
 
   .gantt { min-height: 0; overflow: auto; background: var(--vlak); }
-  .vel { min-width: calc(640px + var(--n) * 96px); position: relative; }
+  .vel { --label: 640px; min-width: calc(var(--label) + var(--n) * 96px); position: relative; }
   .ganttkop { position: sticky; top: 0; z-index: 2; background: var(--achter); border-bottom: 1px solid var(--lijn); }
-  .ganttrij { display: grid; grid-template-columns: 640px repeat(var(--n), minmax(96px, 1fr)); align-items: center; min-height: 30px; border-bottom: 1px solid var(--lijn); }
+  .ganttrij { display: grid; grid-template-columns: var(--label) repeat(var(--n), minmax(96px, 1fr)); align-items: center; min-height: 30px; border-bottom: 1px solid var(--lijn); }
   .ganttrij > * { grid-row: 1; }
   .ganttrij .label { grid-column: 1; position: sticky; left: 0; z-index: 1; align-self: stretch; display: flex; align-items: center; padding: 0 12px 0 20px; background: var(--vlak); border-right: 1px solid var(--lijn); white-space: nowrap; overflow: hidden; }
   .ganttkop .label { background: var(--achter); }
@@ -324,7 +329,7 @@
             <button class="uitklap" :style="{ visibility: r.kinderen.length ? 'visible' : 'hidden' }" @click="klap(r.sleutel)"
                     :aria-expanded="!dicht.has(r.sleutel)" :aria-label="dicht.has(r.sleutel) ? 'Uitklappen' : 'Inklappen'">{{ dicht.has(r.sleutel) ? '▸' : '▾' }}</button>
             <a v-if="r.item" :href="link(r.item)" :style="{ '--kleur': kleur(r.item.type) }" target="_blank" rel="noopener noreferrer" :title="r.item.type + ' ' + r.item.id + ' openen in DevOps'">{{ r.item.id }}</a>
-            <span class="titel" :title="r.item ? r.item.titel : ''">{{ r.item ? kort(r.item.titel) : r.titel }}</span>
+            <span class="titel" :title="r.item ? r.item.titel : ''">{{ r.item ? kortBreed(r.item.titel) : r.titel }}</span>
             <span v-if="c.status" class="klaar" :class="{ open: !c.klaar }">{{ c.status }}</span>
           </div>
           <div v-if="c.verloop" class="zwaarte" :style="{ background: c.verloop }"></div>
@@ -368,7 +373,7 @@
                   title="Sorteren; nog een keer draait de volgorde om, de derde keer is het weer de volgorde van de query">{{ k === 'effort' ? 'Effort' : 'Sprint' }}{{ sortering.op !== k ? '' : sortering.aflopend ? ' ↓' : ' ↑' }}</button>
           <span>State</span></div>
         <!-- v-memo: een rij wordt alleen opnieuw getekend als er iets aan verandert. Hangt de rij van iets nieuws af, zet dat er dan bij. -->
-        <div v-for="r in rijen" :key="r.sleutel" v-memo="[r, r.sleutel === gekozenId, dicht.has(r.sleutel), concepten.has(r.sleutel), reviewed.has(r.sleutel), instellingen]" class="rij" :data-sleutel="r.sleutel"
+        <div v-for="r in rijen" :key="r.sleutel" v-memo="[r, r.sleutel === gekozenId, dicht.has(r.sleutel), concepten.has(r.sleutel), reviewed.has(r.sleutel), instellingen, breed]" class="rij" :data-sleutel="r.sleutel"
              :class="{ gekozen: r.item && r.item.id === gekozenId, groep: !r.item, epic: r.diepte === 0, buiten: r.item && r.item.buitenQuery }"
              :tabindex="r.item ? 0 : null"
              @click="r.item && springNaar(r)" @keydown.enter.self="r.item && springNaar(r)">
@@ -377,7 +382,7 @@
                     :aria-expanded="!dicht.has(r.sleutel)" :aria-label="dicht.has(r.sleutel) ? 'Uitklappen' : 'Inklappen'">{{ dicht.has(r.sleutel) ? '▸' : '▾' }}</button>
             <template v-if="r.item">
               <a :href="link(r.item)" :style="{ '--kleur': kleur(r.item.type) }" target="_blank" rel="noopener noreferrer" :title="r.item.type + ' ' + r.item.id + ' openen in DevOps'">{{ r.item.id }}</a>
-              <span class="titel" :title="r.item.titel + (r.item.buitenQuery ? ' (niet in de query)' : '')">{{ kort(r.item.titel) }}</span>
+              <span class="titel" :title="r.item.titel + (r.item.buitenQuery ? ' (niet in de query)' : '')">{{ kortBreed(r.item.titel) }}</span>
               <span v-if="concepten.has(r.item.id)" class="stip" title="Niet-opgeslagen wijziging"></span>
               <button v-if="r.item.type === 'Epic'" class="plus" @click.stop="openNieuw(r.item)" title="Nieuw pbi onder deze epic (toets: +)">+ pbi</button>
             </template>
@@ -772,7 +777,8 @@ function kleurBijRegels(n, { grenzen, kleuren }) {
   return kleuren[i < 0 ? 3 : i];
 }
 
-const kort = titel => { const t = [...titel]; return t.length > 65 ? t.slice(0, 65).join('') + '…' : titel; };
+const BREED = '(min-width: 1800px)';
+const kort = (titel, max = 65) => { const t = [...titel]; return t.length > max ? t.slice(0, max).join('') + '…' : titel; };
 
 function naarItem(w, inst) {
   const f = w.fields, e = f[inst.effortVeld], pad = f['System.IterationPath'] || '';
@@ -1217,6 +1223,10 @@ function start() {
       watch(inst, kleurPagina, { immediate: true });
       const ingesteld = computed(() => !!(inst.value.queryUrl && inst.value.devopsUrl && (SESSIE || inst.value.token)));
       const basis = () => inst.value.devopsUrl;
+
+      const scherm = matchMedia(BREED), breed = ref(scherm.matches);
+      scherm.addEventListener('change', () => { breed.value = scherm.matches; });
+      const kortBreed = titel => kort(titel, breed.value ? 105 : 65);
 
       // --- lijst ---
       const bezig = ref(false), fout = ref(''), boom = ref([]), items = ref(new Map());
@@ -1971,8 +1981,8 @@ function start() {
       onMounted(() => ingesteld.value ? laad() : openInstellingen());
 
       return {
-        kort, sprintTekst, sprintNaam, sprintKeuzes, nieuwSprintKeuzes, sprintGekozen, nieuwSprintGekozen, veldOnbekend, nieuwOnbekend, kiesSprint, kiesNieuwSprint, nieuwMist,
-        instellingen: inst, tab, kiesTab, wissel, wisselLijst, wisselDialoog, kiesWissel, toonWisselkeuze, gantt, ganttGroepen, epicRuimte: computed(() => inst.value.epicRuimte), RUIMTES, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
+        sprintTekst, sprintNaam, sprintKeuzes, nieuwSprintKeuzes, sprintGekozen, nieuwSprintGekozen, veldOnbekend, nieuwOnbekend, kiesSprint, kiesNieuwSprint, nieuwMist,
+        instellingen: inst, breed, kortBreed, tab, kiesTab, wissel, wisselLijst, wisselDialoog, kiesWissel, toonWisselkeuze, gantt, ganttGroepen, epicRuimte: computed(() => inst.value.epicRuimte), RUIMTES, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
         standaardDruk: () => { const { druk, leeg } = STIJLEN[invoer.value.stijl]; invoer.value.druk = { grenzen: [...DRUKTE], kleuren: [...druk], leeg }; }, kwartaalTekst, GANTT_JAAR, legenda, naarWork, springNaar, verplaatsen, bericht, doelkolom, pakOp, sleepOver, sleepWeg, stopSlepen, laatLos, verplaats,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw,
         reviewed, wisselReviewed, kleurVoor,
