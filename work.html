@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta name="referrer" content="no-referrer">
-<title>Work: DevOps-workitems</title>
+<title>Devops - a new beginning 2027</title>
 <!--
   Workitems uit een Azure DevOps-query, per epic en feature, met een editor voor de Description.
   Open dit bestand in de browser; instellen doe je met het tandwiel. Uitleg: README.md, "work.html".
@@ -1168,7 +1168,7 @@ async function starter(pakket) {
   const bytes = Uint8Array.from(atob(pakket), c => c.charCodeAt(0));
   const { css, html, js } = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
   const d = w.document;
-  d.write('<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Work: DevOps-workitems</title></head><body></body></html>');
+  d.write('<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Devops - a new beginning 2027</title></head><body></body></html>');
   d.close();
   w.WORK_SESSIE = { origin: location.origin, queryUrl: location.href };
   d.head.appendChild(d.createElement('style')).textContent = css;
