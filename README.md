@@ -440,6 +440,16 @@ De lange string in `work-console.js` is `work.html` met de drie bibliotheken, in
 
 `work-console.js` is de versie om te delen en wordt gemaakt met `node maak-console.js` (Node 18+, playwright met Chromium en terser; `npm install` en eenmalig `npx playwright install chromium`). Pas het niet met de hand aan; draai na elke wijziging in `work.html` opnieuw `node maak-console.js`. Dat schrijft ook `work-console.js.sha256`; controleer het gedeelde bestand met `sha256sum -c work-console.js.sha256`. De knop "Code voor de console kopiëren" in de instellingen geeft een leesbare versie, alleen voor jezelf; die is niet versluierd.
 
+**Met splash.** `node maak-console.js` maakt ook drie versies die bij het starten een splash tonen, elk met een eigen SHA-bestand. De pagina laadt er gewoon achter; een klik of Esc sluit de splash meteen.
+
+| Bestand | Beeld | Grootte |
+|---|---|---|
+| `work-console-splash-gemiddeld.js` | 500 px | 390 kB |
+| `work-console-splash-goed.js` | 750 px | 575 kB |
+| `work-console-splash-hoog.js` | 1000 px | 855 kB |
+
+De beelden en de code staan in de map `splash`. Ze komen uit de spot "Voor ieder begin" van ABN AMRO. Controleren gaat met `node unobfuscate.js work-console-splash-hoog.js --controleer`. Loopt de console vast bij het plakken, zet het script dan in Edge of Chrome bij DevTools onder Sources > Snippets en start het daar met Ctrl + Enter.
+
 De SHA bewijst dat het bestand onveranderd is. Dat het bij deze `work.html` hoort, blijkt uit `node unobfuscate.js --controleer`. Let op: in `work.html` is de eigen code gewoon leesbaar. Zolang deze repo openbaar is, kan iedereen die daar lezen.
 
 - Klik op de Description om die te bewerken; links erin openen gewoon. De comments staan eronder, de nieuwste bovenaan (alleen lezen).
