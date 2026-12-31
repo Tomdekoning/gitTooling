@@ -130,7 +130,7 @@
   .balk label + label { margin-left: 12px; }
   .balk input, .balk select { font: inherit; color: var(--tekst); background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 5px 8px; margin-left: 4px; }
   .balk input { width: 80px; text-align: right; }
-  .balk select { width: 230px; }
+  .balk select { width: 340px; }
   .balk .sprintveld { width: 340px; margin-left: 0; text-align: left; }
   .sprintveld.onbekend { border-style: dashed !important; border-color: #d67500 !important; }
   .balk [aria-invalid=true] { border-color: var(--fout); }
@@ -416,7 +416,7 @@
               <select :key="detail.id" :value="sprintGekozen" :disabled="opslaanBezig" aria-label="Sprint kiezen" @change="kiesSprint($event.target.value)">
                 <option value="" disabled>{{ keuzes.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
                 <option :value="detail.project">Geen sprint</option>
-                <option v-for="o in sprintKeuzes" :key="o.pad" :value="o.pad">{{ o.kort }}</option>
+                <option v-for="o in sprintKeuzes" :key="o.pad" :value="o.pad">{{ sprintNaam(o.pad) }}</option>
               </select></label>
             <input v-model="veldSprint" class="sprintveld" aria-label="Sprint" placeholder="Geen sprint" :disabled="opslaanBezig" @input="zet('sprint', veldSprint)" @keydown.enter="slaOp(false)"
                    :class="{ onbekend: veldOnbekend }"
@@ -475,7 +475,7 @@
         <label>Sprint kiezen
           <select :key="nieuw.epic.id" :value="nieuwSprintGekozen" :disabled="nieuw.bezig" @change="kiesNieuwSprint($event.target.value)">
             <option value="" disabled>{{ nieuw.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
-            <option v-for="o in nieuwSprintKeuzes" :key="o.pad" :value="o.pad">{{ o.kort }}</option>
+            <option v-for="o in nieuwSprintKeuzes" :key="o.pad" :value="o.pad">{{ sprintNaam(o.pad) }}</option>
           </select>
         </label>
       </div>
@@ -1657,10 +1657,12 @@ function start() {
 
       // --- sprint kiezen: het tekstvak bepaalt wat wordt opgeslagen; de keuzelijst vult het alleen in ---
       // Staat er een team aan, dan alleen sprints waarvan de naam met 2027 begint, zonder die van andere teams. Anders alles vanaf 2027.
+      // Sprints kunnen in mappen staan (2027 \ IP21 \ Sprint 3 \ IP21 S3 BLK0005542): dan telt het hele pad, en vallen de mappen zelf weg.
       const kiesbaar = sprints => {
         const echte = sprints.filter(s => s.pad.includes('\\')).map(s => ({ s, code: ontleedSprint(s.pad).code }));
         if (!echte.some(e => e.code && teamAan(e.code))) return echte.map(e => e.s).filter(vanafJaar);
-        return echte.filter(({ s, code }) => s.kort.trim().startsWith(String(VANAF_JAAR)) && (!code || teamAan(code))).map(e => e.s);
+        const mappen = new Set(sprints.map(s => s.ouder)), in2027 = s => sprintNaam(s.pad).split('\\').some(d => d.trim().startsWith(String(VANAF_JAAR)));
+        return echte.filter(({ s, code }) => !mappen.has(s.pad) && in2027(s) && (!code || teamAan(code))).map(e => e.s);
       };
       const sprintKeuzes = computed(() => kiesbaar(keuzes.value.sprints)), nieuwSprintKeuzes = computed(() => nieuw.value ? kiesbaar(nieuw.value.sprints) : []);
       const padVan = (tekst, project, sprints) => { const pad = leesSprint(tekst, project, sprints); return sprints.some(s => s.pad === pad) ? pad : ''; };
@@ -1969,7 +1971,7 @@ function start() {
       onMounted(() => ingesteld.value ? laad() : openInstellingen());
 
       return {
-        kort, sprintTekst, sprintKeuzes, nieuwSprintKeuzes, sprintGekozen, nieuwSprintGekozen, veldOnbekend, nieuwOnbekend, kiesSprint, kiesNieuwSprint, nieuwMist,
+        kort, sprintTekst, sprintNaam, sprintKeuzes, nieuwSprintKeuzes, sprintGekozen, nieuwSprintGekozen, veldOnbekend, nieuwOnbekend, kiesSprint, kiesNieuwSprint, nieuwMist,
         instellingen: inst, tab, kiesTab, wissel, wisselLijst, wisselDialoog, kiesWissel, toonWisselkeuze, gantt, ganttGroepen, epicRuimte: computed(() => inst.value.epicRuimte), RUIMTES, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
         standaardDruk: () => { const { druk, leeg } = STIJLEN[invoer.value.stijl]; invoer.value.druk = { grenzen: [...DRUKTE], kleuren: [...druk], leeg }; }, kwartaalTekst, GANTT_JAAR, legenda, naarWork, springNaar, verplaatsen, bericht, doelkolom, pakOp, sleepOver, sleepWeg, stopSlepen, laatLos, verplaats,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw,
