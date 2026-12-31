@@ -122,7 +122,10 @@
   .balk label + label { margin-left: 12px; }
   .balk input, .balk select { font: inherit; color: var(--tekst); background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 5px 8px; margin-left: 4px; }
   .balk input { width: 80px; text-align: right; }
-  .balk select { max-width: 280px; }
+  .balk select { width: 230px; }
+  .balk .sprintfilter { width: 90px; text-align: left; }
+  .balk .sprintveld { width: 340px; margin-left: 0; text-align: left; }
+  .sprintveld.onbekend { border-style: dashed !important; border-color: #d67500 !important; }
   .balk [aria-invalid=true] { border-color: var(--fout); }
   .balk .acties { display: flex; gap: 8px; margin-left: 8px; }
   .balk .acties.weg { visibility: hidden; } /* houdt zijn plek, zodat de knop ernaast niet verspringt */
@@ -235,6 +238,7 @@
   .wissel .titel { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wissel .rechts { flex: none; color: var(--zacht); }
   .wissel small { margin-top: 12px; }
+  dialog [aria-invalid=true] { border-color: var(--fout) !important; }
   dialog::backdrop { background: rgb(0 0 0 / .4); }
   dialog h2 { color: var(--titel); margin: 0 0 12px; font-size: 18px; }
   dialog label { display: block; margin-top: 14px; font-weight: 600; }
@@ -242,7 +246,7 @@
   dialog select, dialog textarea, dialog input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; font-weight: 400; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; }
   dialog small { display: block; color: var(--zacht); margin-top: 3px; }
   dialog textarea { min-height: 220px; max-height: 50vh; font-weight: 400; }
-  dialog .naast { display: grid; grid-template-columns: 140px 1fr; gap: 16px; }
+  dialog .naast { display: grid; grid-template-columns: 100px 120px 1fr; gap: 16px; }
   dialog fieldset { border: 0; padding: 0; margin: 14px 0 0; display: flex; gap: 18px; }
   dialog legend { font-weight: 600; padding: 0; }
   dialog fieldset .vink { margin-top: 4px; }
@@ -385,10 +389,17 @@
             <label v-if="keuzes.metEffort">Effort
               <input v-model="veldEffort" inputmode="decimal" :disabled="opslaanBezig" :aria-invalid="effortFout" @input="zet('effort', veldEffort)" @keydown.enter="slaOp(false)"
                      :title="effortFout ? 'Vul een getal in' : isGroepType(detail.type) ? 'Effort van dit item zelf; telt niet mee in de totalen links' : ''"></label>
+            <label>Filter
+              <input v-model="sprintFilter" class="sprintfilter" type="search" placeholder="bijv. 76" title="Toont in de keuzelijst alleen sprints met deze tekst; meer woorden mag"></label>
             <label>Sprint
-              <select v-model="veldSprint" :disabled="opslaanBezig" @change="zet('sprint', veldSprint)">
-                <option v-for="p in sprintOpties" :key="p.pad" :value="p.pad">{{ sprintOptie(p) }}</option>
+              <select v-model="sprintKeuze" :disabled="opslaanBezig" aria-label="Sprint kiezen">
+                <option value="" disabled>{{ sprintAantal(keuzes.sprints) }}</option>
+                <option :value="detail.project">Geen sprint</option>
+                <option v-for="o in sprintLijst(keuzes.sprints)" :key="o.sleutel" :value="o.pad" :disabled="!o.pad">{{ o.tekst }}</option>
               </select></label>
+            <input v-model="veldSprint" class="sprintveld" aria-label="Sprint" placeholder="Geen sprint" :disabled="opslaanBezig" @input="zet('sprint', veldSprint)" @keydown.enter="slaOp(false)"
+                   :class="{ onbekend: sprintOnbekend(veldSprint, detail.project, keuzes.sprints) }"
+                   :title="sprintOnbekend(veldSprint, detail.project, keuzes.sprints) ? 'Deze sprint is niet gevonden in DevOps' : 'Wat hier staat, wordt opgeslagen'">
             <span class="acties" :class="{ weg: !gewijzigd }">
               <button @click="annuleer" :disabled="!gewijzigd || opslaanBezig">Cancel</button>
               <button class="hoofd" @click="slaOp(false)" :disabled="!gewijzigd || opslaanBezig || effortFout || titelFout">Save</button>
@@ -431,25 +442,33 @@
     <form v-if="nieuw" @submit.prevent="maakNieuw" @keydown.ctrl.enter.prevent="maakNieuw">
       <h2 id="nieuwkop">Nieuw pbi onder {{ nieuw.epic.titel }}</h2>
       <label>Title
-        <input v-model="nieuw.titel" ref="nieuwTitel" maxlength="255" required :readonly="nieuw.bezig">
+        <input v-model="nieuw.titel" ref="nieuwTitel" maxlength="255" aria-required="true" :aria-invalid="nieuwMist.includes('Title')" :readonly="nieuw.bezig">
       </label>
       <label>Description
-        <textarea v-model="nieuw.tekst" placeholder="Markdown mag" :readonly="nieuw.bezig"></textarea>
+        <textarea v-model="nieuw.tekst" placeholder="Markdown mag" aria-required="true" :aria-invalid="nieuwMist.includes('Description')" :readonly="nieuw.bezig"></textarea>
       </label>
       <div class="naast">
         <label>Effort
-          <input v-model="nieuw.effort" inputmode="decimal" :readonly="nieuw.bezig">
+          <input v-model="nieuw.effort" inputmode="decimal" aria-required="true" :aria-invalid="nieuwMist.includes('Effort')" :readonly="nieuw.bezig">
         </label>
-        <label>Sprint
-          <select v-model="nieuw.sprint" :disabled="nieuw.bezig">
-            <option v-for="p in metHuidige(nieuw.sprints, nieuw.sprint)" :key="p.pad" :value="p.pad">{{ sprintOptie(p) }}</option>
+        <label>Filter
+          <input v-model="sprintFilter" type="search" placeholder="bijv. 76" @keydown.enter.prevent>
+        </label>
+        <label>Sprint kiezen
+          <select v-model="nieuwKeuze" :disabled="nieuw.bezig">
+            <option value="" disabled>{{ sprintAantal(nieuw.sprints) }}</option>
+            <option v-for="o in sprintLijst(nieuw.sprints)" :key="o.sleutel" :value="o.pad" :disabled="!o.pad">{{ o.tekst }}</option>
           </select>
         </label>
       </div>
-      <p v-if="nieuw.fout" class="fout" role="alert">{{ nieuw.fout }}</p>
+      <label>Sprint
+        <input v-model="nieuw.sprint" class="sprintveld" aria-required="true" :aria-invalid="nieuwMist.includes('Sprint')" :readonly="nieuw.bezig" placeholder="Kies hierboven of typ de naam"
+               :class="{ onbekend: sprintOnbekend(nieuw.sprint, nieuw.epic.project, nieuw.sprints) }" :title="sprintOnbekend(nieuw.sprint, nieuw.epic.project, nieuw.sprints) ? 'Deze sprint is niet gevonden in DevOps' : ''">
+      </label>
+      <p v-if="nieuwMist.length || nieuw.fout" class="fout" role="alert">{{ nieuwMist.length ? 'Alle velden zijn verplicht. Vul nog in: ' + nieuwMist.join(', ') + '.' : nieuw.fout }}</p>
       <div class="knoppen">
         <button type="button" @click="sluitNieuw" :disabled="nieuw.bezig">Cancel</button>
-        <button class="hoofd" :disabled="nieuw.bezig || !nieuw.titel.trim()">{{ nieuw.bezig ? 'Bezig…' : 'Save' }}</button>
+        <button class="hoofd" :disabled="nieuw.bezig">{{ nieuw.bezig ? 'Bezig…' : 'Save' }}</button>
       </div>
     </form>
   </dialog>
@@ -821,10 +840,71 @@ function leesEffort(tekst) {
   return t === '' ? null : /^\d+(\.\d+)?$/.test(t) ? Number(t) : undefined;
 }
 
-// Sprints heten hier "2027 - IP21 - Sprint 3 - IP21 S3 - BLK0005542": het laatste deel is de code van het team.
+// Sprints heten hier "2027 - IP21 - Sprint 3 - IP21 S3 BLK0005542", soms met een streepje voor de code of nog iets erachter.
+// De code (letters en minstens vier cijfers) is die van het team.
 function ontleedSprint(pad) {
-  const laatste = regex => [...pad.matchAll(regex)].pop()?.[1] || '';
-  return { ip: laatste(/\b(IP\s?\d+)\b/gi), nr: laatste(/\bS(\d+)\b/g) || laatste(/\bSprint\s*(\d+)\b/gi), code: laatste(/\b([A-Z]{2,}\d{4,})\s*$/gi) };
+  const laatste = (regex, tekst = pad) => [...tekst.matchAll(regex)].pop()?.[1] || '';
+  return {
+    ip: laatste(/\b(IP\s?\d+)\b/gi), nr: laatste(/\bS(\d+)\b/g) || laatste(/\bSprint\s*(\d+)\b/gi),
+    code: laatste(/\b(?!IP\d)([A-Z]{2,}\d{4,})\b/gi, sprintNaam(pad).split('\\').pop()),
+  };
+}
+
+// Het pad zonder het project, zoals het in het tekstvak staat. Leeg betekent: geen sprint.
+const sprintNaam = pad => pad.includes('\\') ? pad.slice(pad.indexOf('\\') + 1) : '';
+
+// Van tekstvak naar pad. Een sprint die we niet kennen, gaat zoals getypt naar DevOps; die beslist.
+function leesSprint(tekst, project, sprints) {
+  const t = tekst.trim(), klein = t.toLowerCase();
+  if (!t || klein === project.toLowerCase()) return project;
+  const op = f => sprints.filter(s => f(s).toLowerCase() === klein);
+  const gevonden = op(s => s.pad)[0] || op(s => sprintNaam(s.pad))[0] || (op(s => s.kort).length === 1 && op(s => s.kort)[0]);
+  return gevonden ? gevonden.pad : klein.startsWith(project.toLowerCase() + '\\') ? t : `${project}\\${t}`;
+}
+
+// "2027 - IP21 - Sprint 1 - IP21 S1 BLK0005467" wordt [2027, IP21, Sprint 1, IP21 S1 BLK0005467]. Mappen in DevOps tellen
+// ook als niveau; herhaalt een naam de map erboven, dan telt dat deel niet dubbel.
+function sprintDelen(pad) {
+  let delen = [];
+  for (const naam of sprintNaam(pad).split('\\')) {
+    const eigen = naam.split(/\s+-\s+/);
+    // "IP21 S3 - BLK0005542" hoort bij elkaar.
+    if (eigen.length > 1 && /^[A-Z]{2,}\d{4,}$/i.test(eigen.at(-1)) && /\bS\d+$/i.test(eigen.at(-2))) eigen.push(eigen.splice(-2).join(' '));
+    delen = delen.every((d, i) => d === eigen[i]) ? eigen : [...delen, ...eigen];
+  }
+  return delen;
+}
+
+// De keuzelijst: alleen sprints waarin alle woorden van het filter voorkomen, met jaar, IP en sprint als koppen erboven.
+// Een naam die van de afspraak afwijkt, staat er gewoon ook in. Koppen hebben geen pad en zijn niet te kiezen.
+function filterSprints(sprints, filter, teamNaam) {
+  const woorden = filter.toLowerCase().split(/\s+/).filter(Boolean);
+  return sprints.filter(s => {
+    const naam = sprintNaam(s.pad);
+    return naam && woorden.every(w => `${naam} ${teamNaam(ontleedSprint(s.pad).code)}`.toLowerCase().includes(w));
+  });
+}
+function groepeerSprints(sprints, teamNaam) {
+  const top = { kinderen: new Map() }, uit = [], { compare } = new Intl.Collator('nl', { numeric: true });
+  for (const s of sprints) {
+    let k = top;
+    for (const deel of sprintDelen(s.pad)) {
+      if (!k.kinderen.has(deel)) k.kinderen.set(deel, { naam: deel, sprints: [], kinderen: new Map() });
+      k = k.kinderen.get(deel);
+    }
+    k.sprints.push(s);
+  }
+  const loop = (k, diepte, boven) => [...k.kinderen.values()].sort((a, b) => compare(a.naam, b.naam)).forEach(c => {
+    const sleutel = `${boven}/${c.naam}`, tekst = '\u2003'.repeat(diepte) + c.naam;
+    if (!c.sprints.length) uit.push({ sleutel, pad: '', tekst });
+    for (const s of c.sprints) {
+      const team = teamNaam(ontleedSprint(s.pad).code);
+      uit.push({ sleutel: s.pad, pad: s.pad, tekst: tekst + (team ? ` · ${team}` : '') + (s.nu ? ' (huidig)' : '') });
+    }
+    loop(c, diepte + 1, sleutel);
+  });
+  loop(top, 0, '');
+  return uit;
 }
 
 // Alle sprints van een project, in de volgorde van DevOps. Het project zelf betekent: nog geen sprint.
@@ -1166,7 +1246,6 @@ function start() {
         if (!code || !nr) return pad.slice(pad.lastIndexOf('\\') + 1);
         return `${ip && ip + ' '}S${nr} · ${teamNaam(code) ? code.slice(-4) + ' ' + teamNaam(code) : code}`;
       }
-      const sprintOptie = p => p.diepte === 0 || !p.pad.includes('\\') ? 'Geen sprint' : '\u2003'.repeat((p.diepte || 1) - 1) + sprintTekst(p.pad) + (p.nu ? ' (huidig)' : '');
 
       function maakTeamLijst() {
         const codes = new Set(alleSprints.value.filter(s => inKwartalen(s, [1, 2, 3, 4])).map(s => ontleedSprint(s.pad).code).filter(Boolean));
@@ -1324,7 +1403,7 @@ function start() {
         if (nieuw.value && nieuw.value.bezig) return;
         // Met Escape gesloten? Dan staat wat je had ingevuld er nog.
         if (!nieuw.value || nieuw.value.epic.id !== epic.id)
-          nieuw.value = { epic, titel: '', tekst: '', effort: '', sprint: epic.sprintPad, sprints: [], bezig: false, fout: '' };
+          nieuw.value = { epic, titel: '', tekst: '', effort: '', sprint: sprintNaam(epic.sprintPad), sprints: [], bezig: false, geprobeerd: false, fout: '' };
         const n = nieuw.value;
         nieuwDialoog.value.showModal();
         await nextTick();
@@ -1348,7 +1427,14 @@ function start() {
 
       async function maakNieuw() {
         const n = nieuw.value, effort = leesEffort(n.effort);
-        if (n.bezig || !n.titel.trim()) return;
+        if (n.bezig) return;
+        n.geprobeerd = true;
+        n.fout = '';
+        if (leegInNieuw(n).length) { // niets naar DevOps voordat alles is ingevuld
+          await nextTick();
+          nieuwDialoog.value.querySelector('[aria-invalid=true]')?.focus();
+          return;
+        }
         if (effort === undefined) { n.fout = 'Effort is geen getal.'; return; }
         n.bezig = true;
         n.fout = '';
@@ -1364,9 +1450,10 @@ function start() {
             body: JSON.stringify([
               veld('System.Title', n.titel.trim()),
               veld('System.AreaPath', n.epic.gebied), // net als in DevOps zelf: het gebied van de epic
-              veld('System.IterationPath', n.sprint),
-              ...(effort === null ? [] : [veld(inst.value.effortVeld, effort)]),
-              ...(n.tekst.trim() ? [veld(VELD_TEKST, n.tekst), { op: 'add', path: `/multilineFieldsFormat/${VELD_TEKST}`, value: 'Markdown' }] : []),
+              veld('System.IterationPath', leesSprint(n.sprint, n.epic.project, n.sprints)),
+              veld(inst.value.effortVeld, effort),
+              veld(VELD_TEKST, n.tekst),
+              { op: 'add', path: `/multilineFieldsFormat/${VELD_TEKST}`, value: 'Markdown' },
               { op: 'add', path: '/relations/-', value: { rel: 'System.LinkTypes.Hierarchy-Reverse', url: `${basis()}/_apis/wit/workItems/${n.epic.id}` } },
             ]),
           });
@@ -1429,9 +1516,37 @@ function start() {
       const effortFout = computed(() => leesEffort(veldEffort.value) === undefined);
       const titelVan = tekst => tekst.replace(/\s+/g, ' ').trim(); // één regel, ook na plakken
       const titelFout = computed(() => !titelVan(veldTitel.value));
-      // De ingevulde sprint staat altijd in de lijst, ook als de sprints nog niet zijn opgehaald.
-      const metHuidige = (sprints, nu) => sprints.some(p => p.pad === nu) ? sprints : [{ pad: nu }, ...sprints];
-      const sprintOpties = computed(() => metHuidige(keuzes.value.sprints, veldSprint.value));
+
+      // --- sprint kiezen: het tekstvak is wat wordt opgeslagen; de keuzelijst vult het alleen in ---
+      const SLEUTEL_FILTER = SLEUTEL + '.sprintfilter';
+      const sprintFilter = ref(localStorage.getItem(SLEUTEL_FILTER) || '');
+      watch(sprintFilter, f => localStorage.setItem(SLEUTEL_FILTER, f));
+      const gefilterd = sprints => filterSprints(sprints, sprintFilter.value, teamNaam);
+      const sprintLijst = sprints => groepeerSprints(gefilterd(sprints), teamNaam);
+      const sprintAantal = sprints => {
+        const n = gefilterd(sprints).length, f = sprintFilter.value.trim();
+        return !sprints.length ? 'Sprints ophalen…' : !n ? `Geen sprint met "${f}"` : n === 1 ? '1 sprint' : `${n} sprints`;
+      };
+      const sprintOnbekend = (tekst, project, sprints) => sprints.length > 0 && !sprints.some(s => s.pad === leesSprint(tekst, project, sprints));
+      // Staat de sprint uit het tekstvak niet in de gefilterde lijst, dan toont de keuzelijst het aantal.
+      const keuzeVan = (tekst, project, sprints, geen) => {
+        const pad = leesSprint(tekst, project, sprints);
+        return pad === project ? geen : gefilterd(sprints).some(s => s.pad === pad) ? pad : '';
+      };
+      const sprintKeuze = computed({
+        get: () => keuzeVan(veldSprint.value, detail.value.project, keuzes.value.sprints, detail.value.project),
+        set: pad => { veldSprint.value = sprintNaam(pad); zet('sprint', veldSprint.value); },
+      });
+      const nieuwKeuze = computed({
+        get: () => keuzeVan(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints, ''),
+        set: pad => { nieuw.value.sprint = sprintNaam(pad); },
+      });
+      // Wat nog leeg is in het venster voor een nieuw pbi, vanaf de eerste keer dat je op Save klikt.
+      const leegInNieuw = n => [
+        !n.titel.trim() && 'Title', !n.tekst.trim() && 'Description', !n.effort.trim() && 'Effort',
+        leesSprint(n.sprint, n.epic.project, n.sprints) === n.epic.project && 'Sprint',
+      ].filter(Boolean);
+      const nieuwMist = computed(() => nieuw.value && nieuw.value.geprobeerd ? leegInNieuw(nieuw.value) : []);
 
       // Sprints per project en velden per type veranderen zelden: één keer ophalen, tot je op Vernieuwen klikt.
       const onthouden = new Map();
@@ -1502,7 +1617,7 @@ function start() {
         brontekst.value = tekst;
         veldTitel.value = nieuw.titel ?? d.bron.titel;
         veldEffort.value = nieuw.effort ?? effortTekst(d.bron.effort);
-        veldSprint.value = nieuw.sprint ?? d.bron.sprint;
+        veldSprint.value = nieuw.sprint ?? sprintNaam(d.bron.sprint);
         await nextTick();
         if (detail.value !== d) return;
         if (d.vorm === 'html') {
@@ -1523,7 +1638,7 @@ function start() {
         const d = detail.value;
         d.opgeslagen = false;
         const c = concepten.get(d.id) || { nieuw: {}, bron: d.bron, rev: d.rev, vorm: d.vorm };
-        const zelfde = veld === 'titel' ? waarde === d.bron.titel || titelVan(waarde) === d.bron.titel : veld === 'tekst' ? waarde === beginstand : veld === 'effort' ? leesEffort(waarde) === d.bron.effort : waarde === d.bron.sprint;
+        const zelfde = veld === 'titel' ? waarde === d.bron.titel || titelVan(waarde) === d.bron.titel : veld === 'tekst' ? waarde === beginstand : veld === 'effort' ? leesEffort(waarde) === d.bron.effort : leesSprint(waarde, d.project, keuzes.value.sprints) === d.bron.sprint;
         const nieuw = { ...c.nieuw, [veld]: waarde };
         if (zelfde) delete nieuw[veld];
         if (Object.keys(nieuw).length) concepten.set(d.id, { ...c, nieuw });
@@ -1570,7 +1685,7 @@ function start() {
       }
 
       // Alleen de gewijzigde velden, samen in één aanroep: DevOps slaat ze allemaal op, of geen.
-      function wijzigingen({ nieuw, bron, vorm }) {
+      function wijzigingen({ nieuw, bron, vorm }, sprintPad) {
         const uit = [], veld = (naam, value) => uit.push({ op: 'add', path: `/fields/${naam}`, value });
         if ('titel' in nieuw) veld('System.Title', titelVan(nieuw.titel));
         if ('tekst' in nieuw) {
@@ -1583,20 +1698,21 @@ function start() {
           if (e !== null) veld(inst.value.effortVeld, e);
           else if (bron.effort !== null) uit.push({ op: 'remove', path: `/fields/${inst.value.effortVeld}` });
         }
-        if ('sprint' in nieuw) veld('System.IterationPath', nieuw.sprint);
+        if ('sprint' in nieuw) veld('System.IterationPath', sprintPad);
         return uit;
       }
 
       async function slaOp(overschrijf) {
         const id = detail.value.id, c = concepten.get(id);
         if (!c || opslaanId.value || effortFout.value || titelFout.value) return;
+        const sprintPad = 'sprint' in c.nieuw && leesSprint(c.nieuw.sprint, detail.value.project, keuzes.value.sprints);
         const bijDitItem = wijziging => { if (detail.value && detail.value.id === id) detail.value = { ...detail.value, ...wijziging }; };
         const patch = rev => vraagJson(inst.value, itemUrl(id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json-patch+json' },
           body: JSON.stringify([
             { op: 'test', path: '/rev', value: rev }, // weigert als het item intussen is gewijzigd
-            ...wijzigingen(c),
+            ...wijzigingen(c, sprintPad),
           ]),
         });
         opslaanId.value = id;
@@ -1716,12 +1832,12 @@ function start() {
       onMounted(() => ingesteld.value ? laad() : openInstellingen());
 
       return {
-        kort, sprintTekst, sprintOptie,
+        kort, sprintTekst, sprintFilter, sprintLijst, sprintAantal, sprintOnbekend, sprintKeuze, nieuwKeuze, nieuwMist,
         tab, kiesTab, wissel, wisselDialoog, kiesWissel, gantt, ganttGroepen, epicRuimte: computed(() => inst.value.epicRuimte), RUIMTES, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
         standaardDruk: () => { const { druk, leeg } = STIJLEN[invoer.value.stijl]; invoer.value.druk = { grenzen: [...DRUKTE], kleuren: [...druk], leeg }; }, kwartaalTekst, GANTT_JAAR, legenda, naarWork,
-        sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw, metHuidige,
+        sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw,
         reviewed, wisselReviewed, kleurVoor,
-        keuzes, veldTitel, titelFout, veldEffort, veldSprint, effortFout, sprintOpties, zet, isGroepType,
+        keuzes, veldTitel, titelFout, veldEffort, veldSprint, effortFout, zet, isGroepType,
         ingesteld, bezig, fout, stand, rijen, dicht, laad, klap, kleur, link, getal,
         gekozenId, detail, concepten, gewijzigd, opslaanBezig, brontekst, voorbeeld, editor, bron, weergave, repro, reacties, vulReactie, toonVoorbeeld, bewerk, klikWeergave,
         kies, opInvoer, annuleer, slaOp, weerAfbeelding, openLink,

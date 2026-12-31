@@ -449,7 +449,9 @@ De lange string in `work-console.js` is `work.html` met de drie bibliotheken, in
 - Klik op Effort of Sprint in de kop om te sorteren, binnen elke epic en feature. Een epic of feature zonder eigen sprint telt als de eerste sprint van wat eronder hangt.
 - Pijltje omhoog en omlaag kiezen het vorige en volgende item. Zoek op een deel van de titel; elke Enter springt naar de volgende treffer.
 - Ctrl + , (komma) opent een lijst met de 15 laatst geopende workitems, Ctrl + . (punt) een lijst met de epics. Kies met pijltje omhoog en omlaag, open met Enter, sluit met Esc. Dit werkt in beide tabs; het gekozen item opent in Work.
-- De knop "+ pbi" bij een epic (of de toets +, voor de epic van het gekozen item) opent een venster voor een nieuw pbi: titel, description (Markdown), effort en sprint. Het krijgt het gebied van de epic. Valt het buiten je query, dan blijft het staan (cursief) tot je de pagina sluit.
+- Sprint kiezen: typ in Filter een deel van de naam, bijvoorbeeld `76` of `76 S1`. De keuzelijst toont dan alleen die sprints, gegroepeerd per jaar, IP en sprint. Een ingevulde teamnaam telt ook mee. Het filter blijft bewaard.
+- Naast de keuzelijst staat een tekstvak met de sprint. Wat daarin staat, wordt opgeslagen. Kiezen in de lijst vult het in; filteren verandert het niet. Een naam die niet in DevOps bestaat, krijgt een oranje stippelrand; DevOps weigert die bij het opslaan.
+- De knop "+ pbi" bij een epic (of de toets +, voor de epic van het gekozen item) opent een venster voor een nieuw pbi: titel, description (Markdown), effort en sprint. Alle velden zijn verplicht; er gaat pas iets naar DevOps als alles is ingevuld. Het krijgt het gebied van de epic. Valt het buiten je query, dan blijft het staan (cursief) tot je de pagina sluit.
 - De kleur in de kolom State (readiness) zegt hoeveel regels de Description heeft: rood tot en met 3, oranje tot en met 10, geel tot en met 15, daarboven groen. De grenzen en kleuren pas je aan onder het tandwiel. Een lange alinea telt voor elke 120 tekens als een regel. Bij epics staat geen State.
 - Een workitem zonder effort heeft een rood vakje met (!) in de kolom Effort. Dat geldt niet voor taken onder een pbi.
 - Met "reviewed ok" markeer je een item als af: groen met een vinkje. Dat staat alleen in localStorage van je browser, niet in DevOps.
@@ -469,7 +471,7 @@ De lange string in `work-console.js` is `work.html` met de drie bibliotheken, in
 - Een rij is lichtrood als het workitem geen effort of geen sprint heeft. Bij een taak onder een pbi hoeft dat niet. Een workitem in een sprint die niet in beeld is, toont de naam van die sprint in grijs.
 - Bovenaan staat het totaal per sprint. De kleur vergelijkt een sprint met het gemiddelde van de getoonde sprints waarin effort gepland is: lichtgroen tot 50%, geel bij 100%, oranje bij 125% en fel rood vanaf 150%. Een sprint zonder effort is paars. De percentages en kleuren pas je aan onder het tandwiel.
 - Eindigt de naam van een sprint op een teamcode, zoals `2027 - IP21 - Sprint 3 - IP21 S3 - BLK0005542`, dan kies je onder het tandwiel met vinkjes welke teams je ziet. Standaard zijn dat de teams met workitems in je query. Geef je een team een naam, dan zie je `5542 Naam` in plaats van de code, ook in de tab Work.
-- Een sprint zonder teamcode, zoals `2027 - IP21 - Sprint 3`, krijgt geen kolom. Staan er in de gekozen kwartalen toch workitems in, dan hebben die een rood id.
+- De teamcode mag ook zonder streepje ervoor staan (`IP21 S1 BLK0005467`), of met nog iets erachter. Een sprint zonder teamcode, zoals `2027 - IP21 - Sprint 3`, krijgt geen kolom. Staan er in de gekozen kwartalen toch workitems in, dan hebben die een rood id.
 - Klik op een blok om het item in de tab Work te openen.
 - De indeling volgt de begin- en einddatum van de sprints in DevOps.
 
