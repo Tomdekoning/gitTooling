@@ -1674,16 +1674,24 @@ function start() {
         const mappen = new Set(sprints.map(s => s.ouder)), in2027 = s => sprintNaam(s.pad).split('\\').some(d => d.trim().startsWith(String(VANAF_JAAR)));
         return echte.filter(({ s, code }) => !mappen.has(s.pad) && in2027(s) && (!code || teamAan(code))).map(e => e.s);
       };
-      const sprintKeuzes = computed(() => kiesbaar(keuzes.value.sprints)), nieuwSprintKeuzes = computed(() => nieuw.value ? kiesbaar(nieuw.value.sprints) : []);
+      const opNaam = new Intl.Collator('nl', { numeric: true }).compare; // Sprint 9 voor Sprint 10
+      const gefilterd = computed(() => kiesbaar(keuzes.value.sprints).sort((a, b) => opNaam(a.pad, b.pad)));
+      const gefilterdNieuw = computed(() => nieuw.value ? kiesbaar(nieuw.value.sprints).sort((a, b) => opNaam(a.pad, b.pad)) : []);
+      // De sprint van het workitem, en die in het tekstvak, staan er altijd bij, op hun plek in de sortering.
+      function metHuidige(lijst, alle, paden) {
+        const uit = [...lijst];
+        for (const pad of new Set(paden)) {
+          if (!pad.includes('\\') || uit.some(s => s.pad === pad)) continue;
+          const sprint = alle.find(s => s.pad === pad), plek = uit.findIndex(s => opNaam(s.pad, pad) > 0);
+          if (sprint) uit.splice(plek < 0 ? uit.length : plek, 0, sprint);
+        }
+        return uit;
+      }
       const padVan = (tekst, project, sprints) => { const pad = leesSprint(tekst, project, sprints); return sprints.some(s => s.pad === pad) ? pad : ''; };
-      // Wat niet in de keuzelijst staat, staat alleen in het tekstvak; dan is er in de lijst niets gekozen.
-      const inLijst = (pad, lijst) => lijst.some(s => s.pad === pad) ? pad : '';
-      const sprintGekozen = computed(() => {
-        if (!detail.value?.geladen) return '';
-        const { project } = detail.value, pad = padVan(veldSprint.value, project, keuzes.value.sprints);
-        return pad === project ? pad : inLijst(pad, sprintKeuzes.value);
-      });
-      const nieuwSprintGekozen = computed(() => nieuw.value ? inLijst(padVan(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints), nieuwSprintKeuzes.value) : '');
+      const sprintGekozen = computed(() => detail.value?.geladen ? padVan(veldSprint.value, detail.value.project, keuzes.value.sprints) : '');
+      const nieuwSprintGekozen = computed(() => { const pad = nieuw.value ? padVan(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints) : ''; return pad.includes('\\') ? pad : ''; });
+      const sprintKeuzes = computed(() => detail.value?.geladen ? metHuidige(gefilterd.value, keuzes.value.sprints, [detail.value.bron.sprint, sprintGekozen.value]) : []);
+      const nieuwSprintKeuzes = computed(() => nieuw.value ? metHuidige(gefilterdNieuw.value, nieuw.value.sprints, [nieuw.value.epic.sprintPad, nieuwSprintGekozen.value]) : []);
       const sprintOnbekend = (tekst, project, sprints) => sprints.length > 0 && !padVan(tekst, project, sprints);
       const veldOnbekend = computed(() => !!detail.value?.geladen && sprintOnbekend(veldSprint.value, detail.value.project, keuzes.value.sprints));
       const nieuwOnbekend = computed(() => !!nieuw.value && sprintOnbekend(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints));
