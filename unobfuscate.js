@@ -4,21 +4,21 @@
  *
  * WAT IS DIE LANGE STRING IN work-console.js?
  *   Dat is work.html, ingepakt met gzip en daarna omgezet naar tekst met base64. Het is geen versleuteling: iedereen
- *   kan het zonder sleutel uitpakken. Het is ingepakt zodat je maar één regel van ongeveer 850 kB, het meeste voor de splash, in de console plakt.
+ *   kan het zonder sleutel uitpakken. Het is ingepakt zodat je maar één regel van ongeveer 180 kB in de console plakt (850 kB met
+ *   de splash).
  *   Na het uitpakken staat er JSON met drie delen:
  *     css    de opmaak: het blok <style> uit work.html
  *     html   alleen <div id="app"></div>
- *     js     zes stukken code, in deze volgorde:
+ *     js     vijf stukken code, of zes met de splash, in deze volgorde:
  *            1. Vue        (package, zie hieronder)
  *            2. DOMPurify  (package, zie hieronder)
  *            3. marked     (package, zie hieronder)
  *            4. het sjabloon uit work.html, door Vue vertaald naar JavaScript. Dat gebeurt vooraf, omdat DevOps
  *               eval verbiedt en Vue dat nodig heeft om het in de browser te doen.
  *            5. de eigen code uit work.html (het blok <script id="work-app">), versluierd met terser (zie obfusceer.js)
- *
  *            6. de splash bij het starten: eerst de beelden (WebP in base64, uit splash/beelden.json), dan
- *               splash/splash.js, versluierd met terser. Deel 6 ontbreekt in
- *               work-console-zonder-splash.js en in de code die de knop in de instellingen geeft.
+ *               splash/splash.js, versluierd met terser. Dit deel zit alleen in
+ *               work-console-splash.js.
  *
  * WELKE PACKAGES ZITTEN ERIN?
  *   Precies drie, alle drie van npm. Meer wordt er niet gebruikt en er wordt niets van een CDN geladen.
@@ -51,7 +51,7 @@
  *   ingepakte code uitgevoerd. In het resultaat staat elk deel onder een eigen kop. Het werkt ook: je kunt het in
  *   plaats van work-console.js in de console plakken.
  *   Andere bestanden: node unobfuscate.js <invoer> <uitvoer>
- *   De versie zonder splash: node unobfuscate.js work-console-zonder-splash.js, en zo ook met --controleer erachter.
+ *   De versie met splash: node unobfuscate.js work-console-splash.js, en zo ook met --controleer erachter.
  *
  * HOE CONTROLEER JE HET?
  *   1. Automatisch:
@@ -80,8 +80,8 @@
  *        node unobfuscate.js
  *        diff work-console-unzipped.js kopie-unzipped.js
  *
- *      Deel 4 hoort gelijk te zijn. Wel anders zijn deel 5 (in de kopie leesbaar) en deel 6 (de splash, alleen in
- *      work-console.js); die twee controleert --controleer. Vergelijk de uitgepakte bestanden,
+ *      Deel 4 hoort gelijk te zijn. Wel anders is deel 5 (in de kopie leesbaar); dat controleert
+ *      --controleer. Vergelijk de uitgepakte bestanden,
  *      want de ingepakte string kan per browser anders zijn terwijl de inhoud gelijk is.
  */
 'use strict';

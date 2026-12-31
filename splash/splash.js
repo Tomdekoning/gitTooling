@@ -1,5 +1,5 @@
 // De splash bij het starten: een kort filmpje en het eindbeeld met een knop, in een venster boven de pagina.
-// maak-console.js voegt dit bestand als laatste stuk code toe aan work-console.js, met ervoor
+// maak-console.js voegt dit bestand als laatste stuk code toe aan work-console-splash.js, met ervoor
 // window.WORK_SPLASH = { fps, beelden, eind }: WebP-beelden in base64, uit beelden.json.
 // Het is een los script: gaat hier iets mis, dan werkt de pagina gewoon.
 (async () => {
