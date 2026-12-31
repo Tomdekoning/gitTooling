@@ -14,7 +14,7 @@
  *            3. marked     (package, zie hieronder)
  *            4. het sjabloon uit work.html, door Vue vertaald naar JavaScript. Dat gebeurt vooraf, omdat DevOps
  *               eval verbiedt en Vue dat nodig heeft om het in de browser te doen.
- *            5. de eigen code: het blok <script id="work-app"> uit work.html
+ *            5. de eigen code uit work.html (het blok <script id="work-app">), versluierd met terser (zie obfusceer.js)
  *
  * WELKE PACKAGES ZITTEN ERIN?
  *   Precies drie, alle drie van npm. Meer wordt er niet gebruikt en er wordt niets van een CDN geladen.
@@ -27,6 +27,11 @@
  *     https://www.npmjs.com/package/vue/v/3.5.48
  *     https://www.npmjs.com/package/dompurify/v/3.5.2
  *     https://www.npmjs.com/package/marked/v/18.4.5
+ *
+ * WAAROM IS DE EIGEN CODE ONLEESBAAR?
+ *   De eigen code (deel 5) is met terser versluierd (minify + mangle), net zo onleesbaar als de bibliotheken. Dat is
+ *   geen versleuteling; het draait gewoon, dus er horen geen wachtwoorden of tokens in. De versluiering is vast: zie
+ *   obfusceer.js. work-console.js wordt gemaakt met: node maak-console.js (zie dat bestand).
  *
  *   Eén verschil met npm: bij dompurify en marked is de laatste regel weg, "//# sourceMappingURL=...". Die verwijst
  *   naar een hulpbestand voor ontwikkelaars dat hier niet bij zit. Verder is de code gelijk.
@@ -50,7 +55,9 @@
  *
  *      Dit downloadt de drie packages van registry.npmjs.org, controleert ze met de sha512 die npm publiceert (ook
  *      hieronder in PACKAGES) en vergelijkt ze teken voor teken met de code in work-console.js. Daarna vergelijkt het
- *      de opmaak en de eigen code met work.html. Achter een eigen npm-server: voeg --registry=https://... toe.
+ *      de opmaak met work.html, en de versluierde eigen code met work.html door die code met terser@5.51.4 opnieuw te
+ *      versluieren (terser nodig; zonder terser worden alleen de bibliotheken en de opmaak gecontroleerd). Achter een
+ *      eigen npm-server: voeg --registry=https://... toe.
  *
  *   2. Met de hand, zonder dit script te vertrouwen (Git Bash):
  *
@@ -105,7 +112,7 @@ function leesbaar({ starter, css, html, js }) {
   const koppen = [
     ...PACKAGES.map(p => `${p.naam} ${p.versie} (${p.licentie}), van npm: ${p.bestand}`),
     'het sjabloon uit work.html, vertaald door Vue',
-    'de eigen code uit work.html (<script id="work-app">)',
+    'de eigen code uit work.html (<script id="work-app">), versluierd met terser',
   ];
   const lijn = '='.repeat(100);
   const kop = tekst => `\n// ${lijn}\n// ${tekst}\n// ${lijn}\n`;
@@ -161,7 +168,13 @@ async function controleer({ css, js }, registry) {
   const pagina = regels(fs.readFileSync(path.join(__dirname, 'work.html'), 'utf8'));
   const blok = (begin, eind) => { const i = pagina.indexOf(begin) + begin.length; return pagina.slice(i, pagina.indexOf(eind, i)); };
   meld(blok('<style>', '</style>') === css, 'de opmaak is gelijk aan work.html');
-  meld(blok('<script id="work-app">', '</script>') === js[4], 'de eigen code is gelijk aan work.html');
+  try {
+    const { obfusceer } = require('./obfusceer');
+    const eigen = await obfusceer(blok('<script id="work-app">', '</script>'));
+    meld(eigen === js[4], 'de versluierde eigen code komt overeen met work.html');
+  } catch (e) {
+    console.log('      de eigen code is niet gecontroleerd: ' + e.message);
+  }
   console.log('      het vertaalde sjabloon (deel 4) is niet vergeleken; zie punt 3 bij HOE CONTROLEER JE HET?');
   return goed;
 }

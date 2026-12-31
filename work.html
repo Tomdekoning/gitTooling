@@ -544,6 +544,7 @@
         <a v-if="snelkoppeling" class="sleep" :href="snelkoppeling" @click.prevent>Work</a>
         <small>Open daarna je query in DevOps en klik op de snelkoppeling. De pagina opent in een nieuw tabblad en gebruikt je aanmelding bij DevOps.</small>
         <button type="button" @click="kopieerCode" :disabled="!snelkoppeling">Code voor de console kopiëren</button> <span role="status">{{ gekopieerd }}</span>
+        <small>Dit is de leesbare versie, alleen voor jezelf. De versie om te delen staat in de repo (work-console.js) en is versluierd; maak die met <code>node maak-console.js</code>.</small>
       </div>
       <p v-if="invoerFout" class="fout" role="alert">{{ invoerFout }}</p>
       <div class="knoppen">
