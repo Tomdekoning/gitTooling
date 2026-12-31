@@ -4,11 +4,11 @@
  *
  * WAT IS DIE LANGE STRING IN work-console.js?
  *   Dat is work.html, ingepakt met gzip en daarna omgezet naar tekst met base64. Het is geen versleuteling: iedereen
- *   kan het zonder sleutel uitpakken. Het is ingepakt zodat je maar één regel van ongeveer 180 kB in de console plakt.
+ *   kan het zonder sleutel uitpakken. Het is ingepakt zodat je maar één regel van ongeveer 850 kB, het meeste voor de splash, in de console plakt.
  *   Na het uitpakken staat er JSON met drie delen:
  *     css    de opmaak: het blok <style> uit work.html
  *     html   alleen <div id="app"></div>
- *     js     vijf stukken code, in deze volgorde:
+ *     js     zes stukken code, in deze volgorde:
  *            1. Vue        (package, zie hieronder)
  *            2. DOMPurify  (package, zie hieronder)
  *            3. marked     (package, zie hieronder)
@@ -16,8 +16,8 @@
  *               eval verbiedt en Vue dat nodig heeft om het in de browser te doen.
  *            5. de eigen code uit work.html (het blok <script id="work-app">), versluierd met terser (zie obfusceer.js)
  *
- *            6. alleen in work-console-splash-*.js: de splash bij het starten. Eerst de beelden (WebP in base64, uit
- *               splash/<naam>.json), dan splash/splash.js, versluierd met terser.
+ *            6. de splash bij het starten: eerst de beelden (WebP in base64, uit splash/beelden.json), dan
+ *               splash/splash.js, versluierd met terser. Deel 6 zit niet in de code die de knop in de instellingen geeft.
  *
  * WELKE PACKAGES ZITTEN ERIN?
  *   Precies drie, alle drie van npm. Meer wordt er niet gebruikt en er wordt niets van een CDN geladen.
@@ -50,7 +50,6 @@
  *   ingepakte code uitgevoerd. In het resultaat staat elk deel onder een eigen kop. Het werkt ook: je kunt het in
  *   plaats van work-console.js in de console plakken.
  *   Andere bestanden: node unobfuscate.js <invoer> <uitvoer>
- *   Een versie met splash: node unobfuscate.js work-console-splash-hoog.js, en zo ook met --controleer erachter.
  *
  * HOE CONTROLEER JE HET?
  *   1. Automatisch:
@@ -79,7 +78,8 @@
  *        node unobfuscate.js
  *        diff work-console-unzipped.js kopie-unzipped.js
  *
- *      Geen verschil betekent dat work-console.js precies uit deze work.html komt. Vergelijk de uitgepakte bestanden,
+ *      Deel 4 hoort gelijk te zijn. Wel anders zijn deel 5 (in de kopie leesbaar) en deel 6 (de splash, alleen in
+ *      work-console.js); die twee controleert --controleer. Vergelijk de uitgepakte bestanden,
  *      want de ingepakte string kan per browser anders zijn terwijl de inhoud gelijk is.
  */
 'use strict';
@@ -182,8 +182,7 @@ async function controleer({ css, js }, registry) {
   }
   if (js[5]) {
     try {
-      const naam = js[5].match(/^window\.WORK_SPLASH=\{"naam":"([a-z]+)"/)?.[1];
-      meld(await require('./obfusceer').splashCode(naam) === js[5], `de splash (${naam}) komt overeen met de map splash`);
+      meld(await require('./obfusceer').splashCode() === js[5], 'de splash komt overeen met de map splash');
     } catch (e) {
       meld(false, 'de splash is niet te controleren: ' + e.message);
     }

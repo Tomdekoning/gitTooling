@@ -36,12 +36,9 @@ async function obfusceer(code) {
 }
 
 // De splash als stuk code: eerst de beelden, dan splash/splash.js, versluierd zoals de eigen code.
-const SPLASH = ['gemiddeld', 'goed', 'hoog'];
-async function splashCode(naam) {
-  if (!SPLASH.includes(naam)) throw new Error(`Onbekende splash: ${naam}`);
+async function splashCode() {
   const lees = f => fs.readFileSync(path.join(__dirname, 'splash', f), 'utf8').replace(/\r\n/g, '\n');
-  const beelden = JSON.stringify(JSON.parse(lees(naam + '.json')));
-  return `window.WORK_SPLASH=${beelden};\n${await obfusceer(lees('splash.js'))}`;
+  return `window.WORK_SPLASH=${JSON.stringify(JSON.parse(lees('beelden.json')))};\n${await obfusceer(lees('splash.js'))}`;
 }
 
-module.exports = { obfusceer, splashCode, SPLASH, TERSER_VERSIE, OPTIES };
+module.exports = { obfusceer, splashCode, TERSER_VERSIE, OPTIES };

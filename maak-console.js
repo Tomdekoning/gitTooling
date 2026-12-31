@@ -9,8 +9,7 @@
  *
  *   node maak-console.js
  *
- * Dat maakt vier bestanden, elk met een SHA-bestand: work-console.js zonder splash, en work-console-splash-gemiddeld.js,
- * -goed.js en -hoog.js met dezelfde pagina en een splash bij het starten (zie de map splash).
+ * De splash bij het starten staat apart, in de map splash (splash.js en beelden.json), en wordt hier toegevoegd.
  *
  * Nodig: Node 18+, playwright met Chromium (voor het vertalen van het Vue-sjabloon en het inpakken) en terser (voor de
  * versluiering). Installeer met: npm install   (en eenmalig: npx playwright install chromium).
@@ -23,7 +22,7 @@
  *     de versluierde eigen code uit work.html (terser nodig, geen browser), en de bibliotheken met npm.
  */
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
-const { obfusceer, splashCode, SPLASH } = require('./obfusceer');
+const { obfusceer, splashCode } = require('./obfusceer');
 
 const VORM = /^\s*void \((async function starter\(pakket\) \{[\s\S]*\})\)\('([A-Za-z0-9+/=]+)'\)\s*;?\s*$/;
 
@@ -61,11 +60,8 @@ async function main() {
   if (inhoud.js[4] === leesbareEigen || /document\.getElementById\('work-app'\)/.test(inhoud.js[4]))
     throw new Error('De eigen code lijkt niet versluierd; controleer obfusceer.js.');
 
-  schrijf(doel, starter, inhoud);
-  for (const naam of SPLASH) schrijf(doel.replace(/(\.js)?$/, `-splash-${naam}.js`), starter, { ...inhoud, js: [...inhoud.js, await splashCode(naam)] });
-}
+  inhoud.js.push(await splashCode());
 
-function schrijf(doel, starter, inhoud) {
   const gzip = zlib.gzipSync(Buffer.from(JSON.stringify(inhoud), 'utf8'), { level: 9 });
   const code = `void (${starter})('${gzip.toString('base64')}')`;
   fs.writeFileSync(doel, code);

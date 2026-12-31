@@ -1,22 +1,24 @@
 // De splash bij het starten: een kort filmpje en het eindbeeld met een knop, in een venster boven de pagina.
-// maak-console.js zet dit bestand als laatste stuk code in de work-console-splash-varianten, met ervoor
-// window.WORK_SPLASH = { naam, breed, fps, beelden, eind }: WebP-beelden in base64, uit gemiddeld.json, goed.json of hoog.json.
+// maak-console.js voegt dit bestand als laatste stuk code toe aan work-console.js, met ervoor
+// window.WORK_SPLASH = { fps, beelden, eind }: WebP-beelden in base64, uit beelden.json.
 // Het is een los script: gaat hier iets mis, dan werkt de pagina gewoon.
 (async () => {
   const { fps, beelden, eind } = window.WORK_SPLASH;
   delete window.WORK_SPLASH;
+  const WACHT_MS = 1000; // zo lang staat het eerste beeld stil; de pagina haalt intussen alles op
   const FADE_MS = 1500; // na het eindbeeld; de pagina is dan al te gebruiken
 
   // Rechtstreeks uit het geheugen en niet via <img>, zodat het niet afhangt van wat DevOps aan afbeeldingen toestaat.
-  // Alles vooraf, zodat er tijdens het afspelen niets hapert.
   const laad = b64 => createImageBitmap(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/webp' }));
-  const film = await Promise.all([...beelden, eind].map(laad));
+  // Eerst het eerste beeld, zodat het venster er meteen staat; de rest is klaar voor het afspelen begint, dan hapert er niets.
+  const eerste = await laad(beelden[0]), rest = Promise.all([...beelden.slice(1), eind].map(laad));
+  rest.catch(() => {}); // de fout komt hieronder terug bij await rest
 
   const stijl = document.createElement('style');
   stijl.textContent = `
-    #splash { width: min(1000px, 100vw - 32px, (100vh - 32px) * 16 / 9); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #003737; box-shadow: 0 24px 64px #0008; cursor: pointer; outline: none; }
+    #splash { width: min(1000px, 100vw - 32px, (100vh - 32px) * 16 / 9); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #003737; box-shadow: 0 24px 80px #000a; cursor: pointer; outline: none; }
     #splash[open] { animation: splash-in .2s ease-out; }
-    #splash::backdrop { background: #003737b3; }
+    #splash::backdrop { background: #00000080; }
     #splash.eind, #splash.eind::backdrop { transition: opacity ${FADE_MS}ms ease-in, display ${FADE_MS}ms allow-discrete, overlay ${FADE_MS}ms allow-discrete; }
     #splash.eind:not([open]), #splash.eind:not([open])::backdrop { opacity: 0; pointer-events: none; }
     #splash canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
@@ -47,11 +49,11 @@
   venster.addEventListener('keydown', e => e.stopPropagation()); // de pagina erachter reageert nog niet op toetsen
   venster.addEventListener('close', () => {
     cancelAnimationFrame(beurt);
-    film.forEach(b => b.close());
+    rest.then(r => [eerste, ...r].forEach(b => b.close()), () => {});
     setTimeout(() => { venster.remove(); stijl.remove(); }, venster.classList.contains('eind') ? FADE_MS : 0);
   });
 
-  let begin = null, vorige = 0;
+  let film = [], begin = null, vorige = 0;
   function teken(nu) {
     begin ??= nu;
     const k = Math.min(Math.floor((nu - begin) * fps / 1000), beelden.length); // de laatste is het eindbeeld
@@ -62,7 +64,15 @@
     venster.append(verder);
     verder.focus();
   }
-  toon(film[0]);
+  toon(eerste);
   venster.showModal();
-  beurt = requestAnimationFrame(teken);
+  try {
+    const [r] = await Promise.all([rest, new Promise(klaar => setTimeout(klaar, WACHT_MS))]);
+    if (!venster.open) return;
+    film = [eerste, ...r];
+    beurt = requestAnimationFrame(teken);
+  } catch (e) {
+    venster.close();
+    throw e;
+  }
 })().catch(e => console.warn('De splash kon niet worden getoond.', e));
