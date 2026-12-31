@@ -245,8 +245,11 @@
 
   dialog { width: 720px; border: 1px solid var(--lijn); border-radius: 8px; background: var(--vlak); color: inherit; padding: 20px 24px; }
   .wisselzoek { width: 100%; margin-bottom: 10px; }
-  .wissel ul { list-style: none; margin: 0 -12px; padding: 0; max-height: 60vh; overflow: auto; }
-  .wissel li { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 4px; cursor: pointer; }
+  /* Altijd de hoogte van 15 regels, zodat het venster bij het typen niet verspringt. */
+  .wisselvak { height: min(15 * 34px, 60vh); margin: 0 -12px; overflow: auto; scrollbar-gutter: stable; }
+  .wisselvak p { margin: 7px 12px; }
+  .wissel ul { list-style: none; margin: 0; padding: 0; }
+  .wissel li { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 12px; border-radius: 4px; cursor: pointer; }
   .wissel li[aria-selected=true] { box-shadow: inset 3px 0 var(--accent); }
   .wissel .nr { flex: none; min-width: 72px; padding-left: 6px; border-left: 4px solid var(--kleur, #888); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
   .wissel .titel { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -493,11 +496,11 @@
       <h2 id="wisselkop">{{ wissel.toets === ',' ? 'Laatst geopend' : 'Epics' }}</h2>
       <input v-model="wissel.vraag" class="wisselzoek" autofocus autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="wissellijst" aria-labelledby="wisselkop"
              :aria-activedescendant="wisselLijst.length ? 'wissel' + wissel.nu : null" @input="wissel.nu = 0; toonWisselkeuze()" :placeholder="wissel.toets === ',' ? 'Zoek in alle workitems, op titel of nummer' : 'Zoek een epic, op titel of nummer'">
-      <p v-if="!wisselLijst.length">{{ wissel.vraag.trim() ? 'Niets gevonden.' : wissel.toets === ',' ? 'Je hebt nog geen workitems uit deze query geopend. Typ om te zoeken.' : 'Er staan geen epics in de lijst.' }}</p>
+      <div class="wisselvak"><p v-if="!wisselLijst.length">{{ wissel.vraag.trim() ? 'Niets gevonden.' : wissel.toets === ',' ? 'Je hebt nog geen workitems uit deze query geopend. Typ om te zoeken.' : 'Er staan geen epics in de lijst.' }}</p>
       <ul id="wissellijst" role="listbox" aria-labelledby="wisselkop">
         <li v-for="(w, i) in wisselLijst" :id="'wissel' + i" :key="w.id" role="option" :aria-selected="i === wissel.nu" @mousemove="($event.movementX || $event.movementY) && (wissel.nu = i)" @click="kiesWissel(i)">
           <span class="nr" :style="{ '--kleur': kleur(w.type) }" :title="w.type">{{ w.id }}</span><span class="titel">{{ w.titel }}</span><span class="rechts">{{ w.rechts }}</span></li>
-      </ul>
+      </ul></div>
       <small>Typ om te zoeken, pijltjes om te kiezen, Enter om te openen, Esc om te sluiten.</small>
     </template>
   </dialog>
@@ -1425,6 +1428,7 @@ function start() {
       // --- snel wisselen: Ctrl+, voor de laatst geopende workitems, Ctrl+. voor de epics ---
       const SLEUTEL_RECENT = SLEUTEL + '.recent';
       const leesRecent = () => { try { return JSON.parse(localStorage.getItem(SLEUTEL_RECENT)) || {}; } catch { return {}; } };
+      const WISSEL_REGELS = 15; // ook de hoogte van .wisselvak
       const wissel = ref(null), wisselDialoog = ref(null); // wissel: { toets, vraag, nu, alles, aantal }
 
       function onthoudRecent(id) {
@@ -1440,7 +1444,7 @@ function start() {
           const { item, totaal } = opId.get(id);
           return { id, type: item.type, titel: item.titel, sprintPad: item.sprintPad, totaal, zoek: zoekvorm(`${id} ${item.titel}`) };
         });
-        wissel.value = { toets, vraag: '', nu: 0, alles: Vue.markRaw(alles), aantal: toets === ',' ? Math.min(15, recent.length) : alles.length };
+        wissel.value = { toets, vraag: '', nu: 0, alles: Vue.markRaw(alles), aantal: toets === ',' ? Math.min(WISSEL_REGELS, recent.length) : alles.length };
         await nextTick();
         if (!wisselDialoog.value.open) wisselDialoog.value.showModal();
         wisselDialoog.value.querySelector('input').focus();
@@ -1450,7 +1454,7 @@ function start() {
       const wisselLijst = computed(() => {
         if (!wissel.value) return [];
         const { toets, vraag, alles, aantal } = wissel.value;
-        return (vraag.trim() ? zoekFuzzy(alles, vraag, 50) : alles.slice(0, aantal))
+        return (vraag.trim() ? zoekFuzzy(alles, vraag, WISSEL_REGELS) : alles.slice(0, aantal))
           .map(w => ({ ...w, rechts: toets === '.' ? (w.totaal ? getal(w.totaal) + ' effort' : '') : w.sprintPad.includes('\\') ? sprintTekst(w.sprintPad) : '' }));
       });
 
