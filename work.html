@@ -389,8 +389,8 @@
               <input v-model="veldEffort" inputmode="decimal" :disabled="opslaanBezig" :aria-invalid="effortFout" @input="zet('effort', veldEffort)" @keydown.enter="slaOp(false)"
                      :title="effortFout ? 'Vul een getal in' : isGroepType(detail.type) ? 'Effort van dit item zelf; telt niet mee in de totalen links' : ''"></label>
             <label>Sprint
-              <select v-model="sprintKeuze" :disabled="opslaanBezig" aria-label="Sprint kiezen">
-                <option value="" disabled>{{ keuzes.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
+              <select :key="detail.id" :disabled="opslaanBezig" aria-label="Sprint kiezen" @change="kiesSprint($event.target.value)">
+                <option value="">{{ keuzes.sprints.length ? 'Kies een sprint, of typ hiernaast' : 'Sprints ophalen…' }}</option>
                 <option :value="detail.project">Geen sprint</option>
                 <option v-for="o in sprintKeuzes" :key="o.pad" :value="o.pad">{{ o.tekst }}</option>
               </select></label>
@@ -449,8 +449,8 @@
           <input v-model="nieuw.effort" inputmode="decimal" aria-required="true" :aria-invalid="nieuwMist.includes('Effort')" :readonly="nieuw.bezig">
         </label>
         <label>Sprint kiezen
-          <select v-model="nieuwKeuze" :disabled="nieuw.bezig">
-            <option value="" disabled>{{ nieuw.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
+          <select :key="nieuw.epic.id" :disabled="nieuw.bezig" @change="kiesNieuwSprint($event.target.value)">
+            <option value="">{{ nieuw.sprints.length ? 'Kies een sprint, of typ hieronder' : 'Sprints ophalen…' }}</option>
             <option v-for="o in nieuwSprintKeuzes" :key="o.pad" :value="o.pad">{{ o.tekst }}</option>
           </select>
         </label>
@@ -1467,27 +1467,18 @@ function start() {
       const titelVan = tekst => tekst.replace(/\s+/g, ' ').trim(); // één regel, ook na plakken
       const titelFout = computed(() => !titelVan(veldTitel.value));
 
-      // --- sprint kiezen: het tekstvak is wat wordt opgeslagen; de keuzelijst vult het alleen in ---
-      // --- sprint kiezen: het tekstvak is wat wordt opgeslagen; de keuzelijst vult het alleen in ---
+      // --- sprint kiezen: het tekstvak bepaalt wat wordt opgeslagen; de keuzelijst vult het alleen in ---
       const sprintOpties = sprints => sprints.map(s => ({ pad: s.pad, tekst: sprintTekst(s.pad) + (s.nu ? ' (huidig)' : '') }));
       const sprintKeuzes = computed(() => detail.value ? sprintOpties(keuzes.value.sprints) : []);
       const nieuwSprintKeuzes = computed(() => nieuw.value ? sprintOpties(nieuw.value.sprints) : []);
-      const sprintOnbekend = (tekst, project, sprints) => sprints.length > 0 && !sprints.some(s => s.pad === leesSprint(tekst, project, sprints));
+      // leesSprint is zelf O(n); daarom één keer bepalen en dan pas vergelijken (niet binnen .some, dat werd O(n²)).
+      const sprintOnbekend = (tekst, project, sprints) => { if (!sprints.length) return false; const pad = leesSprint(tekst, project, sprints); return !sprints.some(s => s.pad === pad); };
       const veldOnbekend = computed(() => !!detail.value && sprintOnbekend(veldSprint.value, detail.value.project, keuzes.value.sprints));
       const nieuwOnbekend = computed(() => !!nieuw.value && sprintOnbekend(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints));
-      // Welke optie gemarkeerd staat: die van de sprint in het tekstvak, anders geen.
-      const keuzeVan = (tekst, project, sprints, geen) => {
-        const pad = leesSprint(tekst, project, sprints);
-        return pad === project ? geen : sprints.some(s => s.pad === pad) ? pad : '';
-      };
-      const sprintKeuze = computed({
-        get: () => keuzeVan(veldSprint.value, detail.value.project, keuzes.value.sprints, detail.value.project),
-        set: pad => { veldSprint.value = sprintNaam(pad); zet('sprint', veldSprint.value); },
-      });
-      const nieuwKeuze = computed({
-        get: () => keuzeVan(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints, ''),
-        set: pad => { nieuw.value.sprint = sprintNaam(pad); },
-      });
+      // De keuzelijst is alleen een kiezer, zonder v-model op het tekstvak: met veel sprints is het hertekenen van een
+      // <select> die aan het tekstvak hangt te traag. Een keuze zet de naam in het tekstvak; typen raakt de lijst niet.
+      const kiesSprint = pad => { veldSprint.value = sprintNaam(pad); zet('sprint', veldSprint.value); };
+      const kiesNieuwSprint = pad => { nieuw.value.sprint = sprintNaam(pad); };
       // Wat nog leeg is in het venster voor een nieuw pbi, vanaf de eerste keer dat je op Save klikt.
       const leegInNieuw = n => [
         !n.titel.trim() && 'Title', !n.tekst.trim() && 'Description', !n.effort.trim() && 'Effort',
@@ -1779,7 +1770,7 @@ function start() {
       onMounted(() => ingesteld.value ? laad() : openInstellingen());
 
       return {
-        kort, sprintTekst, sprintKeuzes, nieuwSprintKeuzes, veldOnbekend, nieuwOnbekend, sprintKeuze, nieuwKeuze, nieuwMist,
+        kort, sprintTekst, sprintKeuzes, nieuwSprintKeuzes, veldOnbekend, nieuwOnbekend, kiesSprint, kiesNieuwSprint, nieuwMist,
         tab, kiesTab, wissel, wisselDialoog, kiesWissel, gantt, ganttGroepen, epicRuimte: computed(() => inst.value.epicRuimte), RUIMTES, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
         standaardDruk: () => { const { druk, leeg } = STIJLEN[invoer.value.stijl]; invoer.value.druk = { grenzen: [...DRUKTE], kleuren: [...druk], leeg }; }, kwartaalTekst, GANTT_JAAR, legenda, naarWork,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw,
