@@ -9,6 +9,7 @@
  *
  * Zowel maak-console.js (bouwen) als unobfuscate.js (controleren) roepen deze functie aan, zodat ze gelijk blijven.
  */
+const fs = require('fs'), path = require('path');
 const TERSER_VERSIE = '5.51.4';
 
 // Vaste opties: geen willekeur, dus reproduceerbaar.
@@ -34,4 +35,13 @@ async function obfusceer(code) {
   return r.code;
 }
 
-module.exports = { obfusceer, TERSER_VERSIE, OPTIES };
+// De splash als stuk code: eerst de beelden, dan splash/splash.js, versluierd zoals de eigen code.
+const SPLASH = ['gemiddeld', 'goed', 'hoog'];
+async function splashCode(naam) {
+  if (!SPLASH.includes(naam)) throw new Error(`Onbekende splash: ${naam}`);
+  const lees = f => fs.readFileSync(path.join(__dirname, 'splash', f), 'utf8').replace(/\r\n/g, '\n');
+  const beelden = JSON.stringify(JSON.parse(lees(naam + '.json')));
+  return `window.WORK_SPLASH=${beelden};\n${await obfusceer(lees('splash.js'))}`;
+}
+
+module.exports = { obfusceer, splashCode, SPLASH, TERSER_VERSIE, OPTIES };

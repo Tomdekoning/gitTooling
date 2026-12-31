@@ -16,6 +16,9 @@
  *               eval verbiedt en Vue dat nodig heeft om het in de browser te doen.
  *            5. de eigen code uit work.html (het blok <script id="work-app">), versluierd met terser (zie obfusceer.js)
  *
+ *            6. alleen in work-console-splash-*.js: de splash bij het starten. Eerst de beelden (WebP in base64, uit
+ *               splash/<naam>.json), dan splash/splash.js, versluierd met terser.
+ *
  * WELKE PACKAGES ZITTEN ERIN?
  *   Precies drie, alle drie van npm. Meer wordt er niet gebruikt en er wordt niets van een CDN geladen.
  *
@@ -47,6 +50,7 @@
  *   ingepakte code uitgevoerd. In het resultaat staat elk deel onder een eigen kop. Het werkt ook: je kunt het in
  *   plaats van work-console.js in de console plakken.
  *   Andere bestanden: node unobfuscate.js <invoer> <uitvoer>
+ *   Een versie met splash: node unobfuscate.js work-console-splash-hoog.js, en zo ook met --controleer erachter.
  *
  * HOE CONTROLEER JE HET?
  *   1. Automatisch:
@@ -97,7 +101,7 @@ function pakUit(bestand) {
   if (!m) throw new Error(`${bestand} heeft niet de vorm van work-console.js.`);
   const inhoud = JSON.parse(zlib.gunzipSync(Buffer.from(m[2], 'base64')).toString('utf8'));
   const delen = Object.keys(inhoud).sort().join();
-  if (delen !== 'css,html,js' || inhoud.js.length !== PACKAGES.length + 2) throw new Error(`Onverwachte inhoud: ${delen}, ${inhoud.js?.length} stukken code.`);
+  if (delen !== 'css,html,js' || ![2, 3].includes(inhoud.js.length - PACKAGES.length)) throw new Error(`Onverwachte inhoud: ${delen}, ${inhoud.js?.length} stukken code.`);
   return { starter: m[1], ...inhoud };
 }
 
@@ -113,6 +117,7 @@ function leesbaar({ starter, css, html, js }) {
     ...PACKAGES.map(p => `${p.naam} ${p.versie} (${p.licentie}), van npm: ${p.bestand}`),
     'het sjabloon uit work.html, vertaald door Vue',
     'de eigen code uit work.html (<script id="work-app">), versluierd met terser',
+    'de splash uit de map splash: de beelden, en splash.js, versluierd met terser',
   ];
   const lijn = '='.repeat(100);
   const kop = tekst => `\n// ${lijn}\n// ${tekst}\n// ${lijn}\n`;
@@ -175,6 +180,14 @@ async function controleer({ css, js }, registry) {
   } catch (e) {
     console.log('      de eigen code is niet gecontroleerd: ' + e.message);
   }
+  if (js[5]) {
+    try {
+      const naam = js[5].match(/^window\.WORK_SPLASH=\{"naam":"([a-z]+)"/)?.[1];
+      meld(await require('./obfusceer').splashCode(naam) === js[5], `de splash (${naam}) komt overeen met de map splash`);
+    } catch (e) {
+      meld(false, 'de splash is niet te controleren: ' + e.message);
+    }
+  }
   console.log('      het vertaalde sjabloon (deel 4) is niet vergeleken; zie punt 3 bij HOE CONTROLEER JE HET?');
   return goed;
 }
@@ -189,7 +202,7 @@ async function main() {
     if (!await controleer(inhoud, registry)) process.exitCode = 1;
     return;
   }
-  const doel = uitvoer || path.join(__dirname, 'work-console-unzipped.js');
+  const doel = uitvoer || (invoer ? invoer.replace(/(\.js)?$/, '-unzipped.js') : path.join(__dirname, 'work-console-unzipped.js'));
   fs.writeFileSync(doel, leesbaar(inhoud));
   console.log(`Geschreven: ${doel}`);
 }
