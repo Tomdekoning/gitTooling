@@ -26,6 +26,7 @@
     --vlak: light-dark(#fff, #14201f);
     --achter: light-dark(#f3f3f3, #0c1615);
     --lijn: light-dark(#d9dedd, #2e403e);
+    --rand: var(--lijn); /* van knoppen en invoervelden */
     --tekst: light-dark(#1d2b2a, #e6eceb);
     --zacht: light-dark(#566664, #a2b2b0);
     --titel: var(--accent);
@@ -48,14 +49,34 @@
     --fout: light-dark(#a4262c, #ff9b9b);
     --foutvlak: light-dark(#fdecec, #401c1c);
   }
+  /* De kleuren van DevOps zelf, uit het standaardthema in het npm-package azure-devops-ui. */
+  :root[data-stijl=devops] {
+    --letter: "Segoe UI", "-apple-system", BlinkMacSystemFont, system-ui, sans-serif;
+    --vlak: light-dark(#fff, #201f1e);
+    --achter: light-dark(#f8f8f8, #292827);
+    --lijn: light-dark(#eaeaea, #3b3a39);
+    --rand: light-dark(#c8c8c8, #605e5c);
+    --tekst: light-dark(#1a1a1a, #f3f2f1);
+    --zacht: light-dark(#666, #b3b0ad);
+    --titel: var(--tekst);
+    /* DevOps kiest #deecf9; dat valt in een lange lijst te weinig op. Dit is de tint erboven, met een blauwe streep. */
+    --gekozen: light-dark(#c7e0f4, #0f4a78); --opgekozen: light-dark(#1a1a1a, #fff);
+    --groen: #107c10;
+    --groentekst: light-dark(#107c10, #92c353);
+    --fout: light-dark(#a80000, #f1a8a5);
+    --foutvlak: light-dark(#f9ebeb, #442726);
+  }
   * { box-sizing: border-box; }
   [v-cloak] { display: none; }
   body { margin: 0; font: 14px/1.45 var(--letter); color: var(--tekst); background: var(--achter); }
   a { color: var(--accent); }
   button, input { font: inherit; color: inherit; }
-  button { border: 1px solid var(--lijn); background: var(--vlak); border-radius: 4px; padding: 5px 12px; cursor: pointer; }
+  button { border: 1px solid var(--rand); background: var(--vlak); border-radius: 4px; padding: 5px 12px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--accent); }
   button:disabled { opacity: .5; cursor: default; }
+  /* Knoppen in DevOps: een grijs vlak zonder rand. :where telt niet mee, zodat de regels hieronder gewoon winnen. */
+  :where(:root[data-stijl=devops]) button { background: light-dark(#f0f0f0, #3b3a39); border-color: transparent; }
+  :where(:root[data-stijl=devops]) button:hover:not(:disabled) { background: light-dark(#e0e0e0, #484644); border-color: transparent; }
   button.hoofd { background: var(--knop); border-color: var(--knop); color: var(--opknop); font-weight: 600; }
   button.hoofd:hover:not(:disabled) { background: color-mix(in srgb, var(--knop) 85%, var(--opknop)); border-color: var(--accent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -90,6 +111,14 @@
   /* Alles op de highlight in dezelfde donkere kleur: id, titel, effort, sprint en knoppen. */
   .rij.gekozen, .wissel li[aria-selected=true] { background: var(--gekozen); color: var(--opgekozen); --tekst: var(--opgekozen); --zacht: var(--opgekozen); --accent: var(--opgekozen); --titel: var(--opgekozen); }
   .rij.gekozen .plus:not(:hover) { background: none; }
+  :where(:root[data-stijl=devops]) header button:not([role=tab]) { background: light-dark(#f0f0f0, #3b3a39); border-color: transparent; }
+  :where(:root[data-stijl=devops]) .rij:not(.gekozen) .plus:not(:hover) { background: none; border-color: var(--rand); }
+  :root[data-stijl=devops] .pill[aria-pressed=false]:not(:hover) { background: none; }
+  :root[data-stijl=devops] .zoek input { border-color: var(--rand); }
+  :root[data-stijl=devops] .kader { border-width: 1px; }
+  :root[data-stijl=devops] .kader::before { border-width: 2px; }
+  :root[data-stijl=devops] .rij.gekozen { box-shadow: inset 4px 0 #0078d4; }
+  :root[data-stijl=devops] :is(.rij, .roadmaprij) .naam .titel, :root[data-stijl=devops] .roadmaprij .titel { color: var(--tekst); }
   .rij.gekozen .plus:hover { color: var(--gekozen); }
   .rij.gekozen .stip { background: var(--opgekozen); }
   .rij.gekozen .naam a, .wissel li[aria-selected=true] .nr { box-shadow: -1px 0 var(--opgekozen); } /* de typekleur blijft zichtbaar, ook geel */
@@ -134,7 +163,7 @@
   .balk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--lijn); }
   .balk label { color: var(--zacht); }
   .balk label + label { margin-left: 12px; }
-  .balk input, .balk select { font: inherit; color: var(--tekst); background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; padding: 5px 8px; margin-left: 4px; }
+  .balk input, .balk select { font: inherit; color: var(--tekst); background: var(--vlak); border: 1px solid var(--rand); border-radius: 4px; padding: 5px 8px; margin-left: 4px; }
   .balk input { width: 80px; text-align: right; }
   .balk select { width: 340px; }
   .balk .sprintveld { width: 340px; margin-left: 0; text-align: left; }
@@ -220,8 +249,8 @@
   .kaderlaag { position: absolute; inset: 0; z-index: 0; border: 0; pointer-events: none; align-items: stretch; }
   .kader { border: 2px solid var(--kaderbuiten); display: grid; }
   .kader::before { content: ""; border: 3px solid var(--kaderbinnen); }
-  .kader.openlinks, .kader.openlinks::before { border-left: 0; }
-  .kader.openrechts, .kader.openrechts::before { border-right: 0; }
+  .kader.openlinks, .kader.openlinks::before { border-left: 0 !important; }
+  .kader.openrechts, .kader.openrechts::before { border-right: 0 !important; }
   .klaar { flex: none; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--groentekst); }
   .klaar.open { color: var(--fout); }
   /* Het einde van een epic: de rechterkant van de laatste sprint met werk. */
@@ -266,7 +295,7 @@
   dialog h2 { color: var(--titel); margin: 0 0 12px; font-size: 18px; }
   dialog label { display: block; margin-top: 14px; font-weight: 600; }
   dialog label.vink { font-weight: 400; }
-  dialog select, dialog textarea, dialog input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; font-weight: 400; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 4px; }
+  dialog select, dialog textarea, dialog input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; font-weight: 400; background: var(--vlak); border: 1px solid var(--rand); border-radius: 4px; }
   dialog small { display: block; color: var(--zacht); margin-top: 3px; }
   dialog textarea { min-height: 220px; max-height: 50vh; font-weight: 400; }
   dialog .naast { display: grid; grid-template-columns: 140px 1fr; gap: 16px; }
@@ -605,6 +634,11 @@ const STIJLEN = {
     naam: 'ABN AMRO',
     kleuren: { merk: '#004c4c', knop: '#ffd200', accent: '#006b66', licht: '#a9dcd3', midden: '#006b66', zwaar: '#f2b0a3', rood: '#c93a26', epic: '#00857d', einde: '#4dff8e', kaderbuiten: '#d39b1e', kaderbinnen: '#12305e' },
     gereed: ['#d9533f', '#f0973b', '#ffd200', '#4fb0a1'], druk: ['#4fb0a1', '#ffd200', '#f0973b', '#d4412c'], leeg: '#6c5a91',
+  },
+  devops: {
+    naam: 'DevOps',
+    kleuren: { merk: '#ffffff', knop: '#0078d4', accent: '#005a9e', licht: '#c7e0f4', midden: '#106ebe', zwaar: '#eeb4b1', rood: '#cd4a45', epic: '#71afe5', einde: '#107c10', kaderbuiten: '#dadada', kaderbinnen: '#8a8a8a' },
+    gereed: ['#cd4a45', '#e08a45', '#f2cb1d', '#55a362'], druk: ['#55a362', '#f2cb1d', '#e08a45', '#cd4a45'], leeg: '#6c5a91',
   },
   neutraal: {
     naam: 'Neutraal (zoals eerst)',
