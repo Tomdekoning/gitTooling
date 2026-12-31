@@ -239,6 +239,7 @@
   .bericht button { flex: none; color: var(--tekst); }
 
   dialog { width: 720px; border: 1px solid var(--lijn); border-radius: 8px; background: var(--vlak); color: inherit; padding: 20px 24px; }
+  .wisselzoek { width: 100%; margin-bottom: 10px; }
   .wissel ul { list-style: none; margin: 0 -12px; padding: 0; max-height: 60vh; overflow: auto; }
   .wissel li { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 4px; cursor: pointer; }
   .wissel li[aria-selected=true] { background: var(--gekozen); box-shadow: inset 3px 0 var(--accent); }
@@ -358,8 +359,8 @@
           <button v-for="k in ['effort', 'sprint']" :key="k" :class="{ getal: k === 'effort', actief: sortering.op === k }" @click="sorteer(k)"
                   title="Sorteren; nog een keer draait de volgorde om, de derde keer is het weer de volgorde van de query">{{ k === 'effort' ? 'Effort' : 'Sprint' }}{{ sortering.op !== k ? '' : sortering.aflopend ? ' ↓' : ' ↑' }}</button>
           <span>State</span></div>
-        <template v-for="r in rijen" :key="r.sleutel">
-        <div class="rij" :data-sleutel="r.sleutel"
+        <!-- v-memo: een rij wordt alleen opnieuw getekend als er iets aan verandert. Hangt de rij van iets nieuws af, zet dat er dan bij. -->
+        <div v-for="r in rijen" :key="r.sleutel" v-memo="[r, r.sleutel === gekozenId, dicht.has(r.sleutel), concepten.has(r.sleutel), reviewed.has(r.sleutel), instellingen]" class="rij" :data-sleutel="r.sleutel"
              :class="{ gekozen: r.item && r.item.id === gekozenId, groep: !r.item, epic: r.diepte === 0, buiten: r.item && r.item.buitenQuery }"
              :tabindex="r.item ? 0 : null"
              @click="r.item && springNaar(r)" @keydown.enter.self="r.item && springNaar(r)">
@@ -379,7 +380,6 @@
           <span v-if="r.item && r.item.type !== 'Epic'" class="status staat" :style="{ '--vol': kleurVoor(r.item) }"
                 :title="(r.item.regels === 1 ? '1 regel' : r.item.regels + ' regels') + ' Description' + (reviewed.has(r.item.id) ? ', reviewed ok' : '')">{{ reviewed.has(r.item.id) ? '✓ ' : '' }}{{ r.item.status }}</span>
         </div>
-        </template>
       </template>
     </section>
 
@@ -405,8 +405,8 @@
               <input v-model="veldEffort" inputmode="decimal" :disabled="opslaanBezig" :aria-invalid="effortFout" @input="zet('effort', veldEffort)" @keydown.enter="slaOp(false)"
                      :title="effortFout ? 'Vul een getal in' : isGroepType(detail.type) ? 'Effort van dit item zelf; telt niet mee in de totalen links' : ''"></label>
             <label>Sprint
-              <select :key="detail.id" :disabled="opslaanBezig" aria-label="Sprint kiezen" @change="kiesSprint($event.target.value)">
-                <option value="">{{ keuzes.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
+              <select :key="detail.id" :value="sprintGekozen" :disabled="opslaanBezig" aria-label="Sprint kiezen" @change="kiesSprint($event.target.value)">
+                <option value="" disabled>{{ keuzes.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
                 <option :value="detail.project">Geen sprint</option>
                 <option v-for="o in sprintKeuzes" :key="o.pad" :value="o.pad">{{ o.tekst }}</option>
               </select></label>
@@ -465,8 +465,8 @@
           <input v-model="nieuw.effort" inputmode="decimal" aria-required="true" :aria-invalid="nieuwMist.includes('Effort')" :readonly="nieuw.bezig">
         </label>
         <label>Sprint kiezen
-          <select :key="nieuw.epic.id" :disabled="nieuw.bezig" @change="kiesNieuwSprint($event.target.value)">
-            <option value="">{{ nieuw.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
+          <select :key="nieuw.epic.id" :value="nieuwSprintGekozen" :disabled="nieuw.bezig" @change="kiesNieuwSprint($event.target.value)">
+            <option value="" disabled>{{ nieuw.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
             <option v-for="o in nieuwSprintKeuzes" :key="o.pad" :value="o.pad">{{ o.tekst }}</option>
           </select>
         </label>
@@ -483,15 +483,17 @@
     </form>
   </dialog>
 
-  <dialog ref="wisselDialoog" class="wissel" aria-labelledby="wisselkop" @close="wissel = null" @click.self="wisselDialoog.close()">
+  <dialog ref="wisselDialoog" class="wissel" aria-labelledby="wisselkop" @close="wisselDialoog.open || (wissel = null)" @click.self="wisselDialoog.close()">
     <template v-if="wissel">
       <h2 id="wisselkop">{{ wissel.toets === ',' ? 'Laatst geopend' : 'Epics' }}</h2>
-      <p v-if="!wissel.lijst.length">{{ wissel.toets === ',' ? 'Je hebt nog geen workitems uit deze query geopend.' : 'Er staan geen epics in de lijst.' }}</p>
-      <ul role="listbox" tabindex="0" autofocus aria-labelledby="wisselkop" :aria-activedescendant="'wissel' + wissel.nu">
-        <li v-for="(w, i) in wissel.lijst" :id="'wissel' + i" :key="w.id" role="option" :aria-selected="i === wissel.nu" @mousemove="wissel.nu = i" @click="kiesWissel(i)">
+      <input v-model="wissel.vraag" class="wisselzoek" autofocus autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="wissellijst" aria-labelledby="wisselkop"
+             :aria-activedescendant="wisselLijst.length ? 'wissel' + wissel.nu : null" @input="wissel.nu = 0; toonWisselkeuze()" :placeholder="wissel.toets === ',' ? 'Zoek in alle workitems, op titel of nummer' : 'Zoek een epic, op titel of nummer'">
+      <p v-if="!wisselLijst.length">{{ wissel.vraag.trim() ? 'Niets gevonden.' : wissel.toets === ',' ? 'Je hebt nog geen workitems uit deze query geopend. Typ om te zoeken.' : 'Er staan geen epics in de lijst.' }}</p>
+      <ul id="wissellijst" role="listbox" aria-labelledby="wisselkop">
+        <li v-for="(w, i) in wisselLijst" :id="'wissel' + i" :key="w.id" role="option" :aria-selected="i === wissel.nu" @mousemove="($event.movementX || $event.movementY) && (wissel.nu = i)" @click="kiesWissel(i)">
           <span class="nr" :style="{ '--kleur': kleur(w.type) }" :title="w.type">{{ w.id }}</span><span class="titel">{{ w.titel }}</span><span class="rechts">{{ w.rechts }}</span></li>
       </ul>
-      <small>Pijltjes om te kiezen, Enter om te openen, Esc om te sluiten.</small>
+      <small>Typ om te zoeken, pijltjes om te kiezen, Enter om te openen, Esc om te sluiten.</small>
     </template>
   </dialog>
 
@@ -884,7 +886,54 @@ async function haalSprints(inst, project) {
     (k.children || []).forEach(c => loop(c, pad, diepte + 1));
   };
   loop(top, [], 0);
-  return uit;
+  return Vue.markRaw(uit); // verandert niet meer; zo blijft het snel bij duizenden sprints
+}
+
+// Voor de keuzelijst: niets van voor 2027. De einddatum telt; zonder datum het jaar in de naam. Zonder allebei blijft hij staan.
+const VANAF_JAAR = 2027;
+function vanafJaar(s) {
+  const jaren = sprintNaam(s.pad).match(/\b20\d\d\b/g);
+  const jaar = s.einde ? Number(s.einde.slice(0, 4)) : jaren ? Math.max(...jaren) : VANAF_JAAR;
+  return jaar >= VANAF_JAAR;
+}
+
+// ---------- Zoeken in de lijsten van Ctrl+, en Ctrl+. ----------
+const zoekvorm = tekst => tekst.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Staan de letters van w in volgorde in de tekst, binnen hooguit `ruimte` tekens?
+function lettersIn(tekst, w, ruimte) {
+  for (let i = tekst.indexOf(w[0]); i >= 0; i = tekst.indexOf(w[0], i + 1)) {
+    let p = i, k = 1;
+    while (k < w.length && (p = tekst.indexOf(w[k], p + 1)) >= 0 && p - i < ruimte) k++;
+    if (k === w.length) return true;
+    if (p < 0) return false;
+  }
+  return false;
+}
+
+// Hoe goed past een zoekwoord: 0 begin van een woord, 1 ergens in een woord, 2 letters overgeslagen, 3 één tikfout, -1 niet.
+function pastWoord(tekst, w) {
+  if (tekst.startsWith(w) || tekst.includes(' ' + w)) return 0;
+  if (tekst.includes(w)) return 1;
+  if (/^\d+$/.test(w) || w.length < 2) return -1; // een nummer moet kloppen
+  if (lettersIn(tekst, w, w.length * 2 + 2)) return 2;
+  if (w.length >= 4) for (let i = 0; i < w.length; i++) if (lettersIn(tekst, w.slice(0, i) + w.slice(i + 1), w.length + 1)) return 3;
+  return -1;
+}
+
+// Alle woorden moeten passen. Wat beter past komt eerst; bij gelijke stand blijft de volgorde van de lijst.
+function zoekFuzzy(lijst, vraag, max) {
+  const woorden = zoekvorm(vraag).split(/\s+/).filter(Boolean), vakken = [[], [], [], []];
+  for (const x of lijst) {
+    let slechtst = 0;
+    for (const w of woorden) {
+      const p = pastWoord(x.zoek, w);
+      if (p < 0) { slechtst = -1; break; }
+      slechtst = Math.max(slechtst, p);
+    }
+    if (slechtst >= 0) vakken[slechtst].push(x);
+  }
+  return vakken.flat().slice(0, max);
 }
 
 // ---------- Gantt ----------
@@ -1221,11 +1270,18 @@ function start() {
 
       // --- tabs en gantt ---
       const tab = ref('Work'), alleSprints = ref([]);
-      const gantt = computed(() => maakGantt(metWerk.value, alleSprints.value, inst.value.kwartalen, teamAan, teamNaam, inst.value.druk));
+      // Taken staan alleen in Work. Een groep waar niets anders in zit, valt dan ook weg.
+      const isTaak = k => k.item?.type === 'Task';
+      const ganttRijen = computed(() => {
+        const over = metWerk.value.filter(r => !isTaak(r)), gevuld = new Set(over.flatMap(r => r.boven));
+        return over.filter(r => r.item || gevuld.has(r.sleutel)).map(r => ({ ...r, kinderen: r.kinderen.filter(k => !isTaak(k)) }));
+      });
+      const gantt = computed(() => maakGantt(ganttRijen.value, alleSprints.value, inst.value.kwartalen, teamAan, teamNaam, inst.value.druk));
       // Per epic een groep, zodat er een kader omheen kan.
       const ganttGroepen = computed(() => {
         const groepen = new Map();
-        for (const r of rijen.value) {
+        for (const r of ganttRijen.value) {
+          if (r.boven.some(s => dicht.has(s))) continue;
           const sleutel = r.boven[0] ?? r.sleutel;
           if (!groepen.has(sleutel)) groepen.set(sleutel, { sleutel, kader: gantt.value.cellen.get(sleutel)?.kader, rijen: [] });
           groepen.get(sleutel).rijen.push({ r, c: gantt.value.cellen.get(r.sleutel) || {} });
@@ -1245,7 +1301,7 @@ function start() {
         try {
           alleSprints.value = (await Promise.all(projecten.map(p => eenKeer(`sprints ${p}`, () => haalSprints(inst.value, p))))).flat();
         } catch (e) {
-          fout.value = 'De sprints konden niet worden opgehaald, dus de volgorde kan afwijken. ' + e.message;
+          if (tab.value === 'Gantt') fout.value = 'De sprints konden niet worden opgehaald, dus de volgorde kan afwijken. ' + e.message;
         }
       }
 
@@ -1348,7 +1404,8 @@ function start() {
       async function naarWork(id) {
         tab.value = 'Work';
         await nextTick();
-        springNaar(alleRijen.value.find(r => r.sleutel === id));
+        const rij = alleRijen.value.find(r => r.sleutel === id);
+        if (rij) springNaar(rij);
       }
 
       // --- toetsen en zoeken ---
@@ -1363,33 +1420,42 @@ function start() {
       // --- snel wisselen: Ctrl+, voor de laatst geopende workitems, Ctrl+. voor de epics ---
       const SLEUTEL_RECENT = SLEUTEL + '.recent';
       const leesRecent = () => { try { return JSON.parse(localStorage.getItem(SLEUTEL_RECENT)) || {}; } catch { return {}; } };
-      const wissel = ref(null), wisselDialoog = ref(null); // wissel: { toets, lijst, nu }
+      const wissel = ref(null), wisselDialoog = ref(null); // wissel: { toets, vraag, nu, alles, aantal }
 
       function onthoudRecent(id) {
         const alles = leesRecent(), ids = alles[basis()] || [];
-        if (ids[0] !== id) localStorage.setItem(SLEUTEL_RECENT, JSON.stringify({ ...alles, [basis()]: [id, ...ids.filter(i => i !== id)].slice(0, 50) }));
+        if (ids[0] !== id) localStorage.setItem(SLEUTEL_RECENT, JSON.stringify({ ...alles, [basis()]: [id, ...ids.filter(i => i !== id)].slice(0, 500) }));
       }
 
       async function openWissel(toets) {
-        const regel = (r, rechts) => ({ id: r.item.id, type: r.item.type, titel: r.item.titel, rechts });
-        const lijst = toets === ','
-          ? (leesRecent()[basis()] || []).map(id => alleRijen.value.find(r => r.sleutel === id)).filter(Boolean).slice(0, 15).map(r => regel(r, r.item.sprint ? sprintTekst(r.item.sprintPad) : ''))
-          : alleRijen.value.filter(r => r.item?.type === 'Epic').map(r => regel(r, r.totaal ? getal(r.totaal) + ' effort' : ''));
-        // Het open item staat bij de laatst geopende bovenaan; dan is het vorige de logische keuze. Bij de epics: de huidige.
-        const open = gekozenId.value, epic = alleRijen.value.find(r => r.sleutel === open)?.boven[0] ?? open;
-        const nu = toets === ',' ? (lijst.length > 1 && lijst[0].id === open ? 1 : 0) : Math.max(0, lijst.findIndex(w => w.id === epic));
-        wissel.value = { toets, lijst, nu };
+        // Laatst geopende bovenaan, daarna de rest in de volgorde van Work. Zonder zoekvraag toont Ctrl+, alleen de laatst geopende.
+        const opId = new Map(alleRijen.value.filter(r => r.item && (toets === ',' || r.item.type === 'Epic')).map(r => [r.sleutel, r]));
+        const recent = (leesRecent()[basis()] || []).filter(id => opId.has(id)), al = new Set(recent);
+        const alles = [...recent, ...[...opId.keys()].filter(id => !al.has(id))].map(id => {
+          const { item, totaal } = opId.get(id);
+          return { id, type: item.type, titel: item.titel, sprintPad: item.sprintPad, totaal, zoek: zoekvorm(`${id} ${item.titel}`) };
+        });
+        wissel.value = { toets, vraag: '', nu: 0, alles: Vue.markRaw(alles), aantal: toets === ',' ? Math.min(15, recent.length) : alles.length };
         await nextTick();
         if (!wisselDialoog.value.open) wisselDialoog.value.showModal();
+        wisselDialoog.value.querySelector('input').focus();
         toonWisselkeuze();
       }
+
+      const wisselLijst = computed(() => {
+        if (!wissel.value) return [];
+        const { toets, vraag, alles, aantal } = wissel.value;
+        return (vraag.trim() ? zoekFuzzy(alles, vraag, 50) : alles.slice(0, aantal))
+          .map(w => ({ ...w, rechts: toets === '.' ? (w.totaal ? getal(w.totaal) + ' effort' : '') : w.sprintPad.includes('\\') ? sprintTekst(w.sprintPad) : '' }));
+      });
 
       const toonWisselkeuze = () => nextTick(() => wisselDialoog.value.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
 
       function kiesWissel(i) {
-        const w = wissel.value.lijst[i];
+        const w = wisselLijst.value[i];
+        if (!w) return; // niets gevonden: het venster blijft open
         wisselDialoog.value.close();
-        if (w) naarWork(w.id);
+        naarWork(w.id);
       }
 
       function opToets(e) {
@@ -1400,7 +1466,7 @@ function start() {
           return;
         }
         if (wissel.value) {
-          const { lijst, nu } = wissel.value, stap = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+          const lijst = wisselLijst.value, nu = wissel.value.nu, stap = { ArrowDown: 1, ArrowUp: -1 }[e.key];
           if (stap && lijst.length) {
             wissel.value.nu = (nu + stap + lijst.length) % lijst.length;
             toonWisselkeuze();
@@ -1547,7 +1613,7 @@ function start() {
           items.value = r.items;
           queryIds = r.ids;
           boom.value = maakBoom(r.ids, r.items);
-          if (tab.value === 'Gantt') laadSprints();
+          laadSprints(); // één keer, bij openen en Vernieuwen; daarna komt alles uit het geheugen
           opgehaald.value = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           if (gekozenId.value && !opslaanId.value) {
             if (r.items.has(gekozenId.value) || concepten.has(gekozenId.value)) kies(gekozenId.value);
@@ -1582,14 +1648,27 @@ function start() {
 
       // --- sprint kiezen: het tekstvak bepaalt wat wordt opgeslagen; de keuzelijst vult het alleen in ---
       const sprintOpties = sprints => sprints.map(s => ({ pad: s.pad, tekst: sprintTekst(s.pad) + (s.nu ? ' (huidig)' : '') }));
-      const sprintKeuzes = computed(() => detail.value ? sprintOpties(keuzes.value.sprints) : []);
-      const nieuwSprintKeuzes = computed(() => nieuw.value ? sprintOpties(nieuw.value.sprints) : []);
-      // leesSprint is zelf O(n); daarom één keer bepalen en dan pas vergelijken (niet binnen .some, dat werd O(n²)).
-      const sprintOnbekend = (tekst, project, sprints) => { if (!sprints.length) return false; const pad = leesSprint(tekst, project, sprints); return !sprints.some(s => s.pad === pad); };
-      const veldOnbekend = computed(() => !!detail.value && sprintOnbekend(veldSprint.value, detail.value.project, keuzes.value.sprints));
+      // Vanaf 2027, en met een teamcode alleen van de teams die in de instellingen aan staan.
+      const kiesbaar = sprints => sprints.filter(s => {
+        if (!s.pad.includes('\\') || !vanafJaar(s)) return false;
+        const { code } = ontleedSprint(s.pad);
+        return !code || teamAan(code);
+      });
+      const kiesbaarVeld = computed(() => kiesbaar(keuzes.value.sprints)), kiesbaarNieuw = computed(() => nieuw.value ? kiesbaar(nieuw.value.sprints) : []);
+      // Wat het item nu heeft of wat in het tekstvak staat, staat er altijd bij, ook als het buiten het filter valt.
+      const metHuidige = (lijst, alle, paden) => {
+        const erbij = alle.filter(s => s.pad.includes('\\') && paden.includes(s.pad) && !lijst.includes(s));
+        return sprintOpties(erbij.length ? [...erbij, ...lijst] : lijst);
+      };
+      const padVan = (tekst, project, sprints) => { const pad = leesSprint(tekst, project, sprints); return sprints.some(s => s.pad === pad) ? pad : ''; };
+      const sprintGekozen = computed(() => detail.value?.geladen ? padVan(veldSprint.value, detail.value.project, keuzes.value.sprints) : '');
+      const nieuwSprintGekozen = computed(() => { const pad = nieuw.value ? padVan(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints) : ''; return pad.includes('\\') ? pad : ''; });
+      const sprintKeuzes = computed(() => detail.value?.geladen ? metHuidige(kiesbaarVeld.value, keuzes.value.sprints, [detail.value.bron.sprint, sprintGekozen.value]) : []);
+      const nieuwSprintKeuzes = computed(() => nieuw.value ? metHuidige(kiesbaarNieuw.value, nieuw.value.sprints, [nieuwSprintGekozen.value]) : []);
+      const sprintOnbekend = (tekst, project, sprints) => sprints.length > 0 && !padVan(tekst, project, sprints);
+      const veldOnbekend = computed(() => !!detail.value?.geladen && sprintOnbekend(veldSprint.value, detail.value.project, keuzes.value.sprints));
       const nieuwOnbekend = computed(() => !!nieuw.value && sprintOnbekend(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints));
-      // De keuzelijst is alleen een kiezer, zonder v-model op het tekstvak: met veel sprints is het hertekenen van een
-      // <select> die aan het tekstvak hangt te traag. Een keuze zet de naam in het tekstvak; typen raakt de lijst niet.
+      // De keuzelijst volgt het tekstvak en vult het bij een keuze, maar verandert het nooit vanzelf.
       const kiesSprint = pad => { veldSprint.value = sprintNaam(pad); zet('sprint', veldSprint.value); };
       const kiesNieuwSprint = pad => { nieuw.value.sprint = sprintNaam(pad); };
       // Wat nog leeg is in het venster voor een nieuw pbi, vanaf de eerste keer dat je op Save klikt.
@@ -1883,8 +1962,8 @@ function start() {
       onMounted(() => ingesteld.value ? laad() : openInstellingen());
 
       return {
-        kort, sprintTekst, sprintKeuzes, nieuwSprintKeuzes, veldOnbekend, nieuwOnbekend, kiesSprint, kiesNieuwSprint, nieuwMist,
-        tab, kiesTab, wissel, wisselDialoog, kiesWissel, gantt, ganttGroepen, epicRuimte: computed(() => inst.value.epicRuimte), RUIMTES, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
+        kort, sprintTekst, sprintKeuzes, nieuwSprintKeuzes, sprintGekozen, nieuwSprintGekozen, veldOnbekend, nieuwOnbekend, kiesSprint, kiesNieuwSprint, nieuwMist,
+        instellingen: inst, tab, kiesTab, wissel, wisselLijst, wisselDialoog, kiesWissel, toonWisselkeuze, gantt, ganttGroepen, epicRuimte: computed(() => inst.value.epicRuimte), RUIMTES, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
         standaardDruk: () => { const { druk, leeg } = STIJLEN[invoer.value.stijl]; invoer.value.druk = { grenzen: [...DRUKTE], kleuren: [...druk], leeg }; }, kwartaalTekst, GANTT_JAAR, legenda, naarWork, springNaar, verplaatsen, bericht, doelkolom, pakOp, sleepOver, sleepWeg, stopSlepen, laatLos, verplaats,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw,
         reviewed, wisselReviewed, kleurVoor,
