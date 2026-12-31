@@ -29,7 +29,7 @@
     --tekst: light-dark(#1d2b2a, #e6eceb);
     --zacht: light-dark(#566664, #a2b2b0);
     --titel: var(--accent);
-    --gekozen: color-mix(in srgb, var(--accent) 15%, var(--vlak));
+    --gekozen: light-dark(#fff3a6, #4a4312);
     --groen: #00807a;
     --groentekst: light-dark(#00716b, #7fcfc2);
     --fout: light-dark(#a92f1d, #ffa899);
@@ -76,7 +76,10 @@
   main { display: flex; min-height: 0; }
   .lijst { width: 50%; min-width: 420px; max-width: 80%; overflow: auto; resize: horizontal; background: var(--vlak); border-right: 1px solid var(--lijn); }
   .rij { display: grid; grid-template-columns: minmax(0, 1fr) 80px 200px 120px; gap: 12px; align-items: center; min-height: 32px; padding: 3px 16px 3px 8px; border-bottom: 1px solid var(--lijn); cursor: pointer; }
-  .rij { scroll-margin: 90px 0 4px; }
+  .rij { scroll-margin: 90px 0 0; }
+  /* Het item met focus blijft boven het onderste kwart; de ruimte onderaan maakt dat ook voor de laatste rijen mogelijk. */
+  .lijst { scroll-padding-bottom: 25%; }
+  .lijst::after { content: ""; display: block; height: 25%; }
   .rij:hover { background: var(--achter); }
   .rij.gekozen { background: var(--gekozen); }
   .rij.kop { position: sticky; top: 54px; z-index: 1; background: var(--achter); color: var(--zacht); font-size: 12px; cursor: default; }
@@ -181,7 +184,7 @@
   .extra h3 { font-size: 14px; margin: 0 0 8px; }
 
   .gantt { min-height: 0; overflow: auto; background: var(--vlak); }
-  .vel { min-width: calc(640px + var(--n) * 96px); }
+  .vel { min-width: calc(640px + var(--n) * 96px); position: relative; }
   .ganttkop { position: sticky; top: 0; z-index: 2; background: var(--achter); border-bottom: 1px solid var(--lijn); }
   .ganttrij { display: grid; grid-template-columns: 640px repeat(var(--n), minmax(96px, 1fr)); align-items: center; min-height: 30px; border-bottom: 1px solid var(--lijn); }
   .ganttrij > * { grid-row: 1; }
@@ -228,6 +231,12 @@
   .blok.zwaar { --blok: var(--zwaar); color: var(--opzwaar); }
   .blok.geen { color: var(--zacht); background: none; border: 1px dashed var(--zacht); }
   .blok:hover { outline: 2px solid var(--accent); }
+  .blok[draggable=true] { cursor: grab; }
+  .blok.bezig { opacity: .5; cursor: progress; }
+  .doelkolom { position: absolute; top: 0; bottom: 0; z-index: 3; pointer-events: none; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .bericht { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 12px; max-width: 80vw; padding: 10px 16px; border: 1px solid var(--accent); border-radius: 6px; background: var(--vlak); box-shadow: 0 4px 16px rgb(0 0 0 / .25); white-space: pre-line; }
+  .bericht.mis { border-color: var(--fout); background: var(--foutvlak); color: var(--fout); }
+  .bericht button { flex: none; color: var(--tekst); }
 
   dialog { width: 720px; border: 1px solid var(--lijn); border-radius: 8px; background: var(--vlak); color: inherit; padding: 20px 24px; }
   .wissel ul { list-style: none; margin: 0 -12px; padding: 0; max-height: 60vh; overflow: auto; }
@@ -278,14 +287,15 @@
       <button v-for="t in ['Work', 'Gantt']" :key="t" role="tab" :aria-selected="tab === t" @click="kiesTab(t)">{{ t }}</button>
     </nav>
     <span class="stand" role="status">{{ stand }}</span>
-    <button @click="laad" :disabled="bezig || !ingesteld" title="Haal de query opnieuw op uit DevOps">{{ bezig ? 'Bezig…' : 'Vernieuwen' }}</button>
+    <button @click="laad" :disabled="bezig || !ingesteld || verplaatsen.size > 0" title="Haal de query opnieuw op uit DevOps">{{ bezig ? 'Bezig…' : 'Vernieuwen' }}</button>
   </header>
 
   <div><div v-if="fout" class="melding" role="alert">{{ fout }}</div></div>
 
-  <section v-if="tab === 'Gantt'" class="gantt" aria-label="Gantt">
+  <section v-if="tab === 'Gantt'" class="gantt" aria-label="Gantt" @dragover="sleepOver" @dragleave="sleepWeg" @drop="laatLos">
     <div v-if="!rijen.length" class="leeg">{{ bezig ? 'Workitems ophalen…' : 'De query geeft geen workitems.' }}</div>
     <div v-else class="vel" :style="{ '--n': gantt.kolommen.length || 1, '--epicruimte': epicRuimte + 'px' }">
+      <div ref="doelkolom" class="doelkolom" hidden></div>
       <div class="ganttkop">
         <div class="ganttrij">
           <div class="label legenda"><span v-for="l in legenda" :key="l.tekst"><i :style="{ background: l.kleur }"></i>{{ l.tekst }}</span></div>
@@ -315,14 +325,20 @@
             <span v-if="c.eind >= 0" class="einde" :style="{ gridColumn: c.eind + 2 }" title="Einde: alle workitems van deze epic zijn gepland, en dit is de laatste sprint"></span>
           </template>
           <template v-else-if="r.item && !r.isGroep && !c.stil">
-            <button v-if="c.kolom < 0" class="blok zonder" :class="{ elders: c.kolom === ELDERS }" @click="naarWork(r.item.id)" :title="r.item.titel + '\nKlik om te openen in Work'">{{ c.kolom === ELDERS ? sprintTekst(r.item.sprintPad) : c.kolom === TEAMLOOS ? 'Geen teamcode: ' + r.item.sprint : 'Geen sprint' }}, {{ r.item.effort === null ? 'geen effort' : 'effort ' + (getal(r.item.effort) || 0) }}</button>
-            <button v-else class="blok" :class="c.zwaarte" :style="{ gridColumn: c.kolom + 2 }" @click="naarWork(r.item.id)"
-                    :title="r.item.titel + '\nEffort: ' + (getal(r.item.effort) || 'niet ingevuld') + '\nKlik om te openen in Work'">{{ getal(r.item.effort) || '–' }}</button>
+            <button v-if="c.kolom < 0" class="blok zonder" :class="{ elders: c.kolom === ELDERS, bezig: verplaatsen.has(r.item.id) }" :draggable="!verplaatsen.has(r.item.id)" @dragstart="pakOp(r.item, $event)" @dragend="stopSlepen" @click="naarWork(r.item.id)" :title="r.item.titel + '\nKlik om te openen in Work, sleep naar een sprint om in te plannen'">{{ c.kolom === ELDERS ? sprintTekst(r.item.sprintPad) : c.kolom === TEAMLOOS ? 'Geen teamcode: ' + r.item.sprint : 'Geen sprint' }}, {{ r.item.effort === null ? 'geen effort' : 'effort ' + (getal(r.item.effort) || 0) }}</button>
+            <button v-else class="blok" :class="[c.zwaarte, { bezig: verplaatsen.has(r.item.id) }]" :style="{ gridColumn: c.kolom + 2 }" :draggable="!verplaatsen.has(r.item.id)" @dragstart="pakOp(r.item, $event)" @dragend="stopSlepen" @click="naarWork(r.item.id)"
+                    :title="r.item.titel + '\nEffort: ' + (getal(r.item.effort) || 'niet ingevuld') + '\nKlik om te openen in Work, sleep naar een andere sprint'">{{ getal(r.item.effort) || '–' }}</button>
           </template>
         </div>
       </div>
     </div>
   </section>
+
+  <div v-if="bericht && tab === 'Gantt'" class="bericht" :class="{ mis: bericht.mis }" :role="bericht.mis ? 'alert' : 'status'">
+    <span>{{ bericht.tekst }}</span>
+    <button v-if="bericht.terug" @click="verplaats(bericht.id, bericht.terug)">Ongedaan maken</button>
+    <button @click="bericht = null">Sluiten</button>
+  </div>
 
   <main v-show="tab === 'Work'">
     <section class="lijst" aria-label="Workitems">
@@ -346,7 +362,7 @@
         <div class="rij" :data-sleutel="r.sleutel"
              :class="{ gekozen: r.item && r.item.id === gekozenId, groep: !r.item, epic: r.diepte === 0, buiten: r.item && r.item.buitenQuery }"
              :tabindex="r.item ? 0 : null"
-             @click="r.item && kies(r.item.id)" @keydown.enter.self="r.item && kies(r.item.id)">
+             @click="r.item && springNaar(r)" @keydown.enter.self="r.item && springNaar(r)">
           <div class="naam" :style="{ paddingLeft: r.diepte * 24 + 'px' }">
             <button class="uitklap" :style="{ visibility: r.kinderen.length ? 'visible' : 'hidden' }" @click.stop="klap(r.sleutel)"
                     :aria-expanded="!dicht.has(r.sleutel)" :aria-label="dicht.has(r.sleutel) ? 'Uitklappen' : 'Inklappen'">{{ dicht.has(r.sleutel) ? '▸' : '▾' }}</button>
@@ -390,7 +406,7 @@
                      :title="effortFout ? 'Vul een getal in' : isGroepType(detail.type) ? 'Effort van dit item zelf; telt niet mee in de totalen links' : ''"></label>
             <label>Sprint
               <select :key="detail.id" :disabled="opslaanBezig" aria-label="Sprint kiezen" @change="kiesSprint($event.target.value)">
-                <option value="">{{ keuzes.sprints.length ? 'Kies een sprint, of typ hiernaast' : 'Sprints ophalen…' }}</option>
+                <option value="">{{ keuzes.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
                 <option :value="detail.project">Geen sprint</option>
                 <option v-for="o in sprintKeuzes" :key="o.pad" :value="o.pad">{{ o.tekst }}</option>
               </select></label>
@@ -450,7 +466,7 @@
         </label>
         <label>Sprint kiezen
           <select :key="nieuw.epic.id" :disabled="nieuw.bezig" @change="kiesNieuwSprint($event.target.value)">
-            <option value="">{{ nieuw.sprints.length ? 'Kies een sprint, of typ hieronder' : 'Sprints ophalen…' }}</option>
+            <option value="">{{ nieuw.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
             <option v-for="o in nieuwSprintKeuzes" :key="o.pad" :value="o.pad">{{ o.tekst }}</option>
           </select>
         </label>
@@ -1233,6 +1249,102 @@ function start() {
         }
       }
 
+      // --- slepen in de Gantt: loslaten op een andere sprint slaat meteen op in DevOps ---
+      const verplaatsen = reactive(new Set()), bericht = ref(null), doelkolom = ref(null);
+      let sleep = null; // niet reactief: tijdens het slepen hoeft de Gantt niet opnieuw getekend te worden
+
+      function pakOp(item, e) {
+        if (bezig.value) return e.preventDefault();
+        sleep = { item, doel: null };
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(item.id));
+        setTimeout(() => { bericht.value = null; }); // ligt anders over de rijen heen; pas na de start, anders stopt het slepen
+      }
+
+      // De kolom onder de muis, afgelezen aan de kop. Boven de titels, of bij een sprint van een ander project, is er geen.
+      function sleepOver(e) {
+        if (!sleep) return;
+        const vel = doelkolom.value.parentElement, titels = vel.querySelector('.ganttkop .label').getBoundingClientRect().right;
+        const koppen = [...vel.querySelectorAll('.ganttkop .sprint')].map(k => k.getBoundingClientRect());
+        const i = e.clientX < titels ? -1 : koppen.findIndex(k => e.clientX >= k.left && e.clientX < k.right);
+        const pad = gantt.value.kolommen[i]?.pad;
+        sleep.doel = pad && pad.startsWith(sleep.item.project + '\\') ? pad : null;
+        doelkolom.value.hidden = !sleep.doel;
+        if (!sleep.doel) return;
+        e.preventDefault(); // hier mag je loslaten
+        e.dataTransfer.dropEffect = 'move';
+        doelkolom.value.style.left = koppen[i].left - vel.getBoundingClientRect().left + 'px';
+        doelkolom.value.style.width = koppen[i].width + 'px';
+      }
+
+      function sleepWeg(e) {
+        if (sleep && !e.currentTarget.contains(e.relatedTarget)) { sleep.doel = null; doelkolom.value.hidden = true; }
+      }
+
+      function stopSlepen() {
+        sleep = null;
+        if (doelkolom.value) doelkolom.value.hidden = true;
+      }
+
+      function laatLos(e) {
+        if (!sleep) return;
+        e.preventDefault();
+        const { item, doel } = sleep;
+        stopSlepen();
+        if (doel) verplaats(item.id, doel);
+      }
+
+      function vervangItem(id, wijziging) {
+        const oud = items.value.get(id);
+        if (!oud) return;
+        items.value = new Map(items.value).set(id, { ...oud, ...wijziging });
+        boom.value = maakBoom(queryIds, items.value);
+      }
+      const sprintVelden = pad => ({ sprintPad: pad, sprint: pad.includes('\\') ? pad.slice(pad.lastIndexOf('\\') + 1) : '' });
+
+      async function verplaats(id, pad) {
+        const item = items.value.get(id), van = item && item.sprintPad;
+        if (!item || van === pad || verplaatsen.has(id)) return;
+        const naam = `${id} ${kort(item.titel)}`, plek = p => p.includes('\\') ? sprintTekst(p) : 'geen sprint';
+        const mislukt = tekst => { bericht.value = { mis: true, tekst: `${naam} is niet verplaatst. ${tekst}` }; };
+        if (opslaanId.value === id) return mislukt('Dit item wordt nog opgeslagen.');
+        if ('sprint' in (concepten.get(id)?.nieuw || {})) return mislukt('In Work staat voor dit item een sprint die nog niet is opgeslagen. Klik daar eerst op Save of Cancel.');
+        verplaatsen.add(id);
+        bericht.value = null;
+        vervangItem(id, sprintVelden(pad)); // meteen laten zien; gaat terug als DevOps weigert
+        try {
+          const nu = await vraagJson(inst.value, itemUrl(id)), nuPad = nu.fields['System.IterationPath'];
+          if (nuPad !== van) {
+            vervangItem(id, sprintVelden(nuPad));
+            return mislukt(`Iemand anders heeft de sprint intussen gewijzigd in: ${plek(nuPad)}.`);
+          }
+          const antwoord = await vraagJson(inst.value, itemUrl(id), {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json-patch+json' },
+            body: JSON.stringify([{ op: 'test', path: '/rev', value: nu.rev }, { op: 'add', path: '/fields/System.IterationPath', value: pad }]),
+          });
+          const { ouder, ...vers } = naarItem(antwoord, inst.value);
+          vervangItem(id, vers);
+          werkSprintBij(id, vers.sprintPad);
+          bericht.value = { id, terug: van, tekst: `${naam} staat nu in ${plek(vers.sprintPad)}.` };
+        } catch (e) {
+          vervangItem(id, sprintVelden(van));
+          mislukt(e.status === 412 || e.status === 409 ? 'Het item is net door iemand anders gewijzigd. Probeer het opnieuw.' : e.message);
+        } finally {
+          verplaatsen.delete(id);
+        }
+      }
+
+      // Staat het item ook open in Work, of is er een andere wijziging niet opgeslagen, dan hoort daar de nieuwe sprint bij.
+      function werkSprintBij(id, pad) {
+        const c = concepten.get(id), d = detail.value;
+        if (c) c.bron = { ...c.bron, sprint: pad };
+        if (!d || d.id !== id) return;
+        if (!d.geladen) return void kies(id);
+        d.bron = { ...d.bron, sprint: pad };
+        if (!c || !('sprint' in c.nieuw)) veldSprint.value = sprintNaam(pad);
+      }
+
       async function naarWork(id) {
         tab.value = 'Work';
         await nextTick();
@@ -1425,10 +1537,11 @@ function start() {
         `${items.value.size} items, ${getal(boom.value.reduce((s, k) => s + k.totaal, 0))} effort, opgehaald om ${opgehaald.value}`);
 
       async function laad() {
-        if (bezig.value || !ingesteld.value) return;
+        if (bezig.value || !ingesteld.value || verplaatsen.size) return;
         bezig.value = true;
         fout.value = '';
         onthouden.clear();
+        bericht.value = null;
         try {
           const r = await haalQuery(inst.value, aangemaakt);
           items.value = r.items;
@@ -1772,7 +1885,7 @@ function start() {
       return {
         kort, sprintTekst, sprintKeuzes, nieuwSprintKeuzes, veldOnbekend, nieuwOnbekend, kiesSprint, kiesNieuwSprint, nieuwMist,
         tab, kiesTab, wissel, wisselDialoog, kiesWissel, gantt, ganttGroepen, epicRuimte: computed(() => inst.value.epicRuimte), RUIMTES, TEAMLOOS, ELDERS, STIJLEN, KLEURNAMEN, kiesStijl: () => { Object.assign(invoer.value, metStijl(invoer.value, invoer.value.stijl)); },
-        standaardDruk: () => { const { druk, leeg } = STIJLEN[invoer.value.stijl]; invoer.value.druk = { grenzen: [...DRUKTE], kleuren: [...druk], leeg }; }, kwartaalTekst, GANTT_JAAR, legenda, naarWork,
+        standaardDruk: () => { const { druk, leeg } = STIJLEN[invoer.value.stijl]; invoer.value.druk = { grenzen: [...DRUKTE], kleuren: [...druk], leeg }; }, kwartaalTekst, GANTT_JAAR, legenda, naarWork, springNaar, verplaatsen, bericht, doelkolom, pakOp, sleepOver, sleepWeg, stopSlepen, laatLos, verplaats,
         sortering, sorteer, allesDicht, klapAlles, zoek, zoekStand, zoekVolgende, nieuw, nieuwTitel, nieuwDialoog, openNieuw, sluitNieuw, maakNieuw,
         reviewed, wisselReviewed, kleurVoor,
         keuzes, veldTitel, titelFout, veldEffort, veldSprint, effortFout, zet, isGroepType,
