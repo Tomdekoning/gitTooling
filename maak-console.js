@@ -10,8 +10,8 @@
  *   node maak-console.js
  *
  * De splash bij het starten staat apart, in de map splash (splash.js en beelden.json), en wordt hier toegevoegd.
- * Er komen altijd twee bestanden, elk met een SHA-bestand: work-console.js met de splash en work-console-zonder-splash.js
- * zonder. Verder zijn ze gelijk.
+ * Er komen altijd twee bestanden, elk met een SHA-bestand: work-console.js zonder splash en
+ * work-console-splash.js met. Verder zijn ze gelijk.
  *
  * Nodig: Node 18+, playwright met Chromium (voor het vertalen van het Vue-sjabloon en het inpakken) en terser (voor de
  * versluiering). Installeer met: npm install   (en eenmalig: npx playwright install chromium).
@@ -62,8 +62,8 @@ async function main() {
   if (inhoud.js[4] === leesbareEigen || /document\.getElementById\('work-app'\)/.test(inhoud.js[4]))
     throw new Error('De eigen code lijkt niet versluierd; controleer obfusceer.js.');
 
-  schrijf(doel, starter, { ...inhoud, js: [...inhoud.js, await splashCode()] });
-  schrijf(doel.replace(/(\.js)?$/, '-zonder-splash.js'), starter, inhoud);
+  schrijf(doel, starter, inhoud);
+  schrijf(doel.replace(/(\.js)?$/, '-splash.js'), starter, { ...inhoud, js: [...inhoud.js, await splashCode()] });
 }
 
 function schrijf(doel, starter, inhoud) {
