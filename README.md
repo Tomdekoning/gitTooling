@@ -440,7 +440,7 @@ De lange string in `work-console.js` is `work.html` met de drie bibliotheken, in
 
 `work-console.js` is de versie om te delen en wordt gemaakt met `node maak-console.js` (Node 18+, playwright met Chromium en terser; `npm install` en eenmalig `npx playwright install chromium`). Pas het niet met de hand aan; draai na elke wijziging in `work.html` opnieuw `node maak-console.js`. Dat schrijft ook `work-console.js.sha256`; controleer het gedeelde bestand met `sha256sum -c work-console.js.sha256`. De knop "Code voor de console kopiëren" in de instellingen geeft een leesbare versie, alleen voor jezelf; die is niet versluierd.
 
-De SHA bewijst dat het bestand onveranderd is. Dat het bij deze `work.html` hoort, blijkt uit `node unobfuscate.js --controleer`. Houd de repo privé: in `work.html` is de eigen code leesbaar.
+De SHA bewijst dat het bestand onveranderd is. Dat het bij deze `work.html` hoort, blijkt uit `node unobfuscate.js --controleer`. Let op: in `work.html` is de eigen code gewoon leesbaar. Zolang deze repo openbaar is, kan iedereen die daar lezen.
 
 - Klik op de Description om die te bewerken; links erin openen gewoon. De comments staan eronder, de nieuwste bovenaan (alleen lezen).
 - Klik op de titel boven de Description om die aan te passen. Hij gaat mee met dezelfde Save; Enter in de titel slaat ook op.
@@ -449,7 +449,7 @@ De SHA bewijst dat het bestand onveranderd is. Dat het bij deze `work.html` hoor
 - Alleen workitems uit de query tellen mee. Bovenliggende items die niet in de query zitten, haalt de pagina er zelf bij.
 - Een item zonder feature staat direct onder zijn epic; een item zonder epic staat onder "Zonder epic".
 - Klik op Effort of Sprint in de kop om te sorteren, binnen elke epic en feature. Een epic of feature zonder eigen sprint telt als de eerste sprint van wat eronder hangt.
-- Pijltje omhoog en omlaag kiezen het vorige en volgende item. Zoek op een deel van de titel; elke Enter springt naar de volgende treffer.
+- Pijltje omhoog en omlaag kiezen het vorige en volgende item. Het gekozen item is lichtgeel en staat altijd minstens een kwart van de lijst boven de onderkant. Zoek op een deel van de titel; elke Enter springt naar de volgende treffer.
 - Ctrl + , (komma) opent een lijst met de 15 laatst geopende workitems, Ctrl + . (punt) een lijst met de epics. Kies met pijltje omhoog en omlaag, open met Enter, sluit met Esc. Dit werkt in beide tabs; het gekozen item opent in Work.
 - Sprint kiezen: naast de keuzelijst staat een tekstvak met de sprint die bij het workitem hoort. Wat in dat tekstvak staat, wordt opgeslagen. Kies je een andere sprint in de lijst, dan komt die in het tekstvak. Je mag er ook zelf een naam in typen. Een naam die niet in DevOps bestaat, krijgt een oranje stippelrand; DevOps weigert die dan bij het opslaan.
 - De knop "+ pbi" bij een epic (of de toets +, voor de epic van het gekozen item) opent een venster voor een nieuw pbi: titel, description (Markdown), effort en sprint. Alle velden zijn verplicht; er gaat pas iets naar DevOps als alles is ingevuld. Het krijgt het gebied van de epic. Valt het buiten je query, dan blijft het staan (cursief) tot je de pagina sluit.
@@ -474,6 +474,8 @@ De SHA bewijst dat het bestand onveranderd is. Dat het bij deze `work.html` hoor
 - Eindigt de naam van een sprint op een teamcode, zoals `2027 - IP21 - Sprint 3 - IP21 S3 - BLK0005542`, dan kies je onder het tandwiel met vinkjes welke teams je ziet. Standaard zijn dat de teams met workitems in je query. Geef je een team een naam, dan zie je `5542 Naam` in plaats van de code, ook in de tab Work.
 - De teamcode mag ook zonder streepje ervoor staan (`IP21 S1 BLK0005467`), of met nog iets erachter. Een sprint zonder teamcode, zoals `2027 - IP21 - Sprint 3`, krijgt geen kolom. Staan er in de gekozen kwartalen toch workitems in, dan hebben die een rood id.
 - Klik op een blok om het item in de tab Work te openen.
+- Sleep een blok naar een andere sprint om het te verplaatsen. Loslaten slaat de sprint meteen op in DevOps, zonder Save. Onderaan kun je de laatste verplaatsing ongedaan maken. Ook een item zonder sprint kun je zo inplannen.
+- Weigert DevOps, of heeft iemand anders de sprint intussen gewijzigd, dan gaat het blok terug en staat onderaan waarom. Staat er in Work nog een niet opgeslagen sprint voor dat item, dan kun je het niet slepen; andere niet opgeslagen wijzigingen blijven gewoon staan.
 - De indeling volgt de begin- en einddatum van de sprints in DevOps.
 
 ## Problemen
