@@ -440,7 +440,7 @@ De lange string in `work-console.js` is `work.html` met de drie bibliotheken, in
 
 `work-console.js` is de versie om te delen en wordt gemaakt met `node maak-console.js` (Node 18+, playwright met Chromium en terser; `npm install` en eenmalig `npx playwright install chromium`). Pas het niet met de hand aan; draai na elke wijziging in `work.html` opnieuw `node maak-console.js`. Dat schrijft ook `work-console.js.sha256`; controleer het gedeelde bestand met `sha256sum -c work-console.js.sha256`. De knop "Code voor de console kopiëren" in de instellingen geeft een leesbare versie, alleen voor jezelf; die is niet versluierd.
 
-**Met splash.** `node maak-console.js` maakt ook drie versies die bij het starten een splash tonen, elk met een eigen SHA-bestand. De pagina laadt er gewoon achter; een klik of Esc sluit de splash meteen.
+**Met splash.** `node maak-console.js` maakt ook drie versies die bij het starten een splash tonen, elk met een eigen SHA-bestand. De pagina laadt er gewoon achter; een klik of Esc sluit de splash meteen. Het eindbeeld blijft staan tot je op de knop "2027, let's go!" klikt of op Enter of Esc drukt.
 
 | Bestand | Beeld | Grootte |
 |---|---|---|
