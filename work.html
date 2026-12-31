@@ -389,7 +389,7 @@
             <span v-else class="titel">{{ r.titel }}</span>
           </div>
           <span class="getal" :title="r.isGroep ? 'Som van de workitems hieronder' : ''"><span v-if="r.mistEffort" class="mist" title="Effort is niet ingevuld">(!)</span><template v-else>{{ getal(r.isGroep ? r.totaal : r.item.effort) }}</template></span>
-          <span class="status" :title="r.item ? r.item.sprintPad : ''">{{ r.item && r.item.sprint ? sprintTekst(r.item.sprintPad) : '' }}</span>
+          <span class="status" :title="r.item && r.item.type !== 'Epic' ? r.item.sprintPad : ''">{{ r.item && r.item.type !== 'Epic' && r.item.sprint ? sprintTekst(r.item.sprintPad) : '' }}</span>
           <span v-if="r.item && r.item.type !== 'Epic'" class="status staat" :style="{ '--vol': kleurVoor(r.item) }"
                 :title="(r.item.regels === 1 ? '1 regel' : r.item.regels + ' regels') + ' Description' + (reviewed.has(r.item.id) ? ', reviewed ok' : '')">{{ reviewed.has(r.item.id) ? '✓ ' : '' }}{{ r.item.status }}</span>
         </div>
@@ -847,8 +847,8 @@ function sorteerBoom(knopen, { op, aflopend }) {
   if (!op) return knopen;
   const vergelijk = new Intl.Collator('nl', { numeric: true }).compare; // Sprint 9 voor Sprint 10
   const kleinste = pads => pads.filter(Boolean).sort(vergelijk)[0] || '';
-  // Een epic of feature zonder eigen sprint telt als de eerste sprint van wat eronder hangt.
-  const sprint = k => (k.item && k.item.sprint && k.item.sprintPad) || kleinste(k.kinderen.map(sprint));
+  // Een epic (waarvan de lijst geen sprint toont) of een feature zonder sprint telt als de eerste sprint van wat eronder hangt.
+  const sprint = k => (k.item && k.item.type !== 'Epic' && k.item.sprint && k.item.sprintPad) || kleinste(k.kinderen.map(sprint));
   const waarde = op === 'effort' ? k => (k.isGroep ? k.totaal || null : k.item.effort) : k => sprint(k) || null;
   const richting = aflopend ? -1 : 1;
   const loop = lijst => lijst.map(k => ({ k: { ...k, kinderen: loop(k.kinderen) }, w: waarde(k) }))
