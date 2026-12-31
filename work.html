@@ -29,7 +29,7 @@
     --tekst: light-dark(#1d2b2a, #e6eceb);
     --zacht: light-dark(#566664, #a2b2b0);
     --titel: var(--accent);
-    --gekozen: light-dark(#fff3a6, #4a4312);
+    --gekozen: #cbba44; --opgekozen: #1a1a0f; /* in licht en donker gelijk */
     --groen: #00807a;
     --groentekst: light-dark(#00716b, #7fcfc2);
     --fout: light-dark(#a92f1d, #ffa899);
@@ -81,7 +81,12 @@
   .lijst { scroll-padding-bottom: 25%; }
   .lijst::after { content: ""; display: block; height: 25%; }
   .rij:hover { background: var(--achter); }
-  .rij.gekozen { background: var(--gekozen); }
+  /* Alles op de highlight in dezelfde donkere kleur: id, titel, effort, sprint en knoppen. */
+  .rij.gekozen, .wissel li[aria-selected=true] { background: var(--gekozen); color: var(--opgekozen); --tekst: var(--opgekozen); --zacht: var(--opgekozen); --accent: var(--opgekozen); --titel: var(--opgekozen); }
+  .rij.gekozen .plus:not(:hover) { background: none; }
+  .rij.gekozen .plus:hover { color: var(--gekozen); }
+  .rij.gekozen .stip { background: var(--opgekozen); }
+  .rij.gekozen .naam a, .wissel li[aria-selected=true] .nr { box-shadow: -1px 0 var(--opgekozen); } /* de typekleur blijft zichtbaar, ook geel */
   .rij.kop { position: sticky; top: 54px; z-index: 1; background: var(--achter); color: var(--zacht); font-size: 12px; cursor: default; }
   .rij.kop button { border: 0; background: none; padding: 0; color: inherit; text-align: inherit; }
   .rij.kop button.getal { text-align: right; }
@@ -242,7 +247,7 @@
   .wisselzoek { width: 100%; margin-bottom: 10px; }
   .wissel ul { list-style: none; margin: 0 -12px; padding: 0; max-height: 60vh; overflow: auto; }
   .wissel li { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 4px; cursor: pointer; }
-  .wissel li[aria-selected=true] { background: var(--gekozen); box-shadow: inset 3px 0 var(--accent); }
+  .wissel li[aria-selected=true] { box-shadow: inset 3px 0 var(--accent); }
   .wissel .nr { flex: none; min-width: 72px; padding-left: 6px; border-left: 4px solid var(--kleur, #888); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
   .wissel .titel { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wissel .rechts { flex: none; color: var(--zacht); }
