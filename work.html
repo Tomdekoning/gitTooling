@@ -413,7 +413,7 @@
               <select :key="detail.id" :value="sprintGekozen" :disabled="opslaanBezig" aria-label="Sprint kiezen" @change="kiesSprint($event.target.value)">
                 <option value="" disabled>{{ keuzes.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
                 <option :value="detail.project">Geen sprint</option>
-                <option v-for="o in sprintKeuzes" :key="o.pad" :value="o.pad">{{ o.tekst }}</option>
+                <option v-for="o in sprintKeuzes" :key="o.pad" :value="o.pad">{{ o.kort }}</option>
               </select></label>
             <input v-model="veldSprint" class="sprintveld" aria-label="Sprint" placeholder="Geen sprint" :disabled="opslaanBezig" @input="zet('sprint', veldSprint)" @keydown.enter="slaOp(false)"
                    :class="{ onbekend: veldOnbekend }"
@@ -472,7 +472,7 @@
         <label>Sprint kiezen
           <select :key="nieuw.epic.id" :value="nieuwSprintGekozen" :disabled="nieuw.bezig" @change="kiesNieuwSprint($event.target.value)">
             <option value="" disabled>{{ nieuw.sprints.length ? 'Kies een sprint' : 'Sprints ophalen…' }}</option>
-            <option v-for="o in nieuwSprintKeuzes" :key="o.pad" :value="o.pad">{{ o.tekst }}</option>
+            <option v-for="o in nieuwSprintKeuzes" :key="o.pad" :value="o.pad">{{ o.kort }}</option>
           </select>
         </label>
       </div>
@@ -1652,24 +1652,22 @@ function start() {
       const titelFout = computed(() => !titelVan(veldTitel.value));
 
       // --- sprint kiezen: het tekstvak bepaalt wat wordt opgeslagen; de keuzelijst vult het alleen in ---
-      const sprintOpties = sprints => sprints.map(s => ({ pad: s.pad, tekst: sprintTekst(s.pad) + (s.nu ? ' (huidig)' : '') }));
-      // Vanaf 2027, en met een teamcode alleen van de teams die in de instellingen aan staan.
-      const kiesbaar = sprints => sprints.filter(s => {
-        if (!s.pad.includes('\\') || !vanafJaar(s)) return false;
-        const { code } = ontleedSprint(s.pad);
-        return !code || teamAan(code);
-      });
-      const kiesbaarVeld = computed(() => kiesbaar(keuzes.value.sprints)), kiesbaarNieuw = computed(() => nieuw.value ? kiesbaar(nieuw.value.sprints) : []);
-      // Wat het item nu heeft of wat in het tekstvak staat, staat er altijd bij, ook als het buiten het filter valt.
-      const metHuidige = (lijst, alle, paden) => {
-        const erbij = alle.filter(s => s.pad.includes('\\') && paden.includes(s.pad) && !lijst.includes(s));
-        return sprintOpties(erbij.length ? [...erbij, ...lijst] : lijst);
+      // Staat er een team aan, dan alleen sprints waarvan de naam met 2027 begint, zonder die van andere teams. Anders alles vanaf 2027.
+      const kiesbaar = sprints => {
+        const echte = sprints.filter(s => s.pad.includes('\\')).map(s => ({ s, code: ontleedSprint(s.pad).code }));
+        if (!echte.some(e => e.code && teamAan(e.code))) return echte.map(e => e.s).filter(vanafJaar);
+        return echte.filter(({ s, code }) => s.kort.trim().startsWith(String(VANAF_JAAR)) && (!code || teamAan(code))).map(e => e.s);
       };
+      const sprintKeuzes = computed(() => kiesbaar(keuzes.value.sprints)), nieuwSprintKeuzes = computed(() => nieuw.value ? kiesbaar(nieuw.value.sprints) : []);
       const padVan = (tekst, project, sprints) => { const pad = leesSprint(tekst, project, sprints); return sprints.some(s => s.pad === pad) ? pad : ''; };
-      const sprintGekozen = computed(() => detail.value?.geladen ? padVan(veldSprint.value, detail.value.project, keuzes.value.sprints) : '');
-      const nieuwSprintGekozen = computed(() => { const pad = nieuw.value ? padVan(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints) : ''; return pad.includes('\\') ? pad : ''; });
-      const sprintKeuzes = computed(() => detail.value?.geladen ? metHuidige(kiesbaarVeld.value, keuzes.value.sprints, [detail.value.bron.sprint, sprintGekozen.value]) : []);
-      const nieuwSprintKeuzes = computed(() => nieuw.value ? metHuidige(kiesbaarNieuw.value, nieuw.value.sprints, [nieuwSprintGekozen.value]) : []);
+      // Wat niet in de keuzelijst staat, staat alleen in het tekstvak; dan is er in de lijst niets gekozen.
+      const inLijst = (pad, lijst) => lijst.some(s => s.pad === pad) ? pad : '';
+      const sprintGekozen = computed(() => {
+        if (!detail.value?.geladen) return '';
+        const { project } = detail.value, pad = padVan(veldSprint.value, project, keuzes.value.sprints);
+        return pad === project ? pad : inLijst(pad, sprintKeuzes.value);
+      });
+      const nieuwSprintGekozen = computed(() => nieuw.value ? inLijst(padVan(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints), nieuwSprintKeuzes.value) : '');
       const sprintOnbekend = (tekst, project, sprints) => sprints.length > 0 && !padVan(tekst, project, sprints);
       const veldOnbekend = computed(() => !!detail.value?.geladen && sprintOnbekend(veldSprint.value, detail.value.project, keuzes.value.sprints));
       const nieuwOnbekend = computed(() => !!nieuw.value && sprintOnbekend(nieuw.value.sprint, nieuw.value.epic.project, nieuw.value.sprints));
